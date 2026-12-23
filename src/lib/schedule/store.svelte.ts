@@ -3,25 +3,27 @@ import { newId } from './id.ts';
 import { contentKey } from './keys.ts';
 import { LIMITS, meetingSchema, savedStateSchema } from './schema.ts';
 import { readSaved, STORAGE_KEY, type DeviceStorage } from './storage.ts';
-import type { Field, Meeting, SavedState, ScheduleStore, StyleName } from './types.ts';
+import type { Field, Meeting, SavedState, ScheduleStore, StyleName, UnreadLine } from './types.ts';
 import { validate } from './validate.ts';
 
 const UNDO_STEPS = 50;
 const FIELDS: readonly Field[] = ['code', 'type', 'days', 'start', 'end', 'room'];
 
-/** The part of the saved work that undo brings back */
-type Work = Pick<SavedState, 'meetings' | 'colors' | 'unreadCount' | 'confirmedKey'>;
+type SavedWork = Pick<SavedState, 'meetings' | 'colors' | 'unreadCount' | 'confirmedKey'>;
+/** What undo brings back. The unread lines are here too, but save() leaves them out. */
+type Work = SavedWork & { unread: readonly UnreadLine[] };
 /** The label is only kept for steps that replace everything, so other undos leave it alone */
 type Step = Work & { label?: string };
 
-const EMPTY: Work = { meetings: [], colors: {}, unreadCount: 0, confirmedKey: null };
+const EMPTY: Work = { meetings: [], colors: {}, unreadCount: 0, confirmedKey: null, unread: [] };
 
 /** Picks the fields out, so a whole saved state never carries its title or style into a step */
-const workOf = ({ meetings, colors, unreadCount, confirmedKey }: Work): Work => ({
+const workOf = ({ meetings, colors, unreadCount, confirmedKey }: SavedWork): Work => ({
 	meetings,
 	colors,
 	unreadCount,
-	confirmedKey
+	confirmedKey,
+	unread: []
 });
 
 // Checked data comes back with its fields in another order, so order must not count
@@ -133,7 +135,12 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 		commit({ meetings, colors: assignColors(work.colors, meetings, renamed) });
 	}
 
-	function load(incoming: readonly Meeting[], kept: readonly Meeting[], unreadCount: number) {
+	function load(
+		incoming: readonly Meeting[],
+		kept: readonly Meeting[],
+		unread: readonly UnreadLine[],
+		unreadCount: number
+	) {
 		if (kept.length + incoming.length > LIMITS.meetings) {
 			throw new RangeError(`A schedule holds at most ${LIMITS.meetings} classes`);
 		}
@@ -146,8 +153,14 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 			return copy;
 		});
 		const meetings = [...kept, ...added];
-		if (same(meetings, work.meetings) && unreadCount === work.unreadCount) return;
-		commit({ meetings, unreadCount, colors: assignColors(work.colors, meetings) });
+		if (
+			same(meetings, work.meetings) &&
+			unreadCount === work.unreadCount &&
+			same(unread, work.unread)
+		) {
+			return;
+		}
+		commit({ meetings, unreadCount, unread, colors: assignColors(work.colors, meetings) });
 	}
 
 	return {
@@ -165,6 +178,9 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 		},
 		get unreadCount() {
 			return work.unreadCount;
+		},
+		get unreadLines() {
+			return work.unread;
 		},
 		get issues() {
 			return issues;
@@ -209,29 +225,46 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 			if (meetings.length < work.meetings.length) setMeetings(meetings);
 		},
 
-		answerFlags(ids, kind) {
+		answerFlags(ids, kind, field) {
+			const asked = (f: Meeting['flags'][number]) =>
+				f.kind === kind && (!field || f.field === field);
 			let answered = false;
 			const meetings = work.meetings.map((m) => {
-				if (!ids.includes(m.id) || !m.flags.some((f) => f.kind === kind && !f.confirmed)) return m;
+				if (!ids.includes(m.id) || !m.flags.some((f) => asked(f) && !f.confirmed)) return m;
 				answered = true;
-				const flags = m.flags.map((f) =>
-					f.kind === kind ? { ...f, confirmed: true as const } : f
-				);
+				const flags = m.flags.map((f) => (asked(f) ? { ...f, confirmed: true as const } : f));
 				return { ...m, flags };
 			});
 			if (answered) commit({ meetings });
 		},
 
-		replaceAll(meetings, unreadCount) {
-			load(meetings, [], unreadCount);
+		replaceAll(meetings, unread) {
+			load(meetings, [], unread, unread.length);
 		},
 
-		append(meetings, unreadCount) {
-			load(meetings, work.meetings, work.unreadCount + unreadCount);
+		append(meetings, unread) {
+			const lines = [...work.unread, ...unread];
+			load(meetings, work.meetings, lines, work.unreadCount + unread.length);
 		},
 
-		settleUnread() {
-			if (work.unreadCount > 0) commit({ unreadCount: work.unreadCount - 1 });
+		addUnread(line) {
+			if (!work.unread.includes(line)) return '';
+			const blank = { code: '', days: null, start: null, end: null, flags: [] };
+			const drafts = line.drafts.length ? line.drafts : [blank];
+			if (work.meetings.length + drafts.length > LIMITS.meetings) return '';
+			const added = drafts.map((draft) => ({ ...draft, id: newId() }));
+			const rest = work.unread.filter((other) => other !== line);
+			load(added, work.meetings, rest, work.unreadCount - 1);
+			return added[0]!.id;
+		},
+
+		dismissUnread(line) {
+			if (line && work.unread.includes(line)) {
+				const unread = work.unread.filter((other) => other !== line);
+				commit({ unread, unreadCount: work.unreadCount - 1 });
+			} else if (!line && work.unreadCount > work.unread.length) {
+				commit({ unreadCount: work.unread.length });
+			}
 		},
 
 		confirm() {
@@ -278,7 +311,7 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 			if (raw !== null && !other) return;
 			const next = other ? workOf(other) : EMPTY;
 			// A change of style or title alone is not worth an undo step
-			if (!same(next, work)) {
+			if (!same(next, { ...work, unread: [] })) {
 				remember(true);
 				work = next;
 			}

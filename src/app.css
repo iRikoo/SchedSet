@@ -90,6 +90,8 @@
 	--bg-glass: rgb(255 255 255 / 0.72);
 	--card-bg: var(--bg);
 	--card-border: transparent;
+	/* A plain button on a card */
+	--btn-on-card: var(--bg-elevated);
 	--shadow-card: 0 2px 8px rgb(0 0 0 / 0.04), 0 8px 28px rgb(0 0 0 / 0.08);
 
 	/* For doubt text and icons. daisyUI's warning color is too pale to read on white. */
@@ -108,6 +110,7 @@
 	--bg-glass: rgb(0 0 0 / 0.72);
 	--card-bg: var(--bg-elevated);
 	--card-border: var(--line);
+	--btn-on-card: var(--line);
 	--shadow-card: none;
 	--warning-text: #ff9f0a;
 }

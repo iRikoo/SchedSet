@@ -1,20 +1,29 @@
+<script lang="ts" module>
+	import type { Doubt } from './doubt-text.ts';
+
+	export interface Warning {
+		text: string;
+		/** The fields it is about */
+		fields: Field[];
+		/** Something not filled in yet, which a new class shows as a hint instead */
+		missing: boolean;
+		/** Set when this is a question from reading, with buttons to answer it */
+		doubt?: Doubt;
+		/** The same question is asked above the list, for several classes at once */
+		asked?: boolean;
+	}
+</script>
+
 <script lang="ts">
 	import { formatDays, formatRange, formatTime } from '#lib/schedule/format.ts';
 	import { LIMITS } from '#lib/schedule/schema.ts';
-	import type { Field, Meeting } from '#lib/schedule/types.ts';
+	import type { Field, Meeting, ReadFlag } from '#lib/schedule/types.ts';
 	import { isPaste, pasteIsCut } from '../paste.ts';
 	import DayPicker from './DayPicker.svelte';
 	import { stillNeeds } from './issue-text.ts';
 	import { press } from './press.svelte.ts';
 	import TimeField from './TimeField.svelte';
 
-	interface Warning {
-		text: string;
-		/** The fields it is about */
-		fields: Field[];
-		/** Something not filled in yet, which a new class shows as a hint instead */
-		missing: boolean;
-	}
 	interface Props {
 		meeting: Meeting;
 		warnings: Warning[];
@@ -24,8 +33,10 @@
 		ontoggle: () => void;
 		ondelete: () => void;
 		onchange: (change: Partial<Omit<Meeting, 'id' | 'flags'>>) => void;
+		/** The doubt was looked at, and the value is right */
+		onkeep: (flag: ReadFlag) => void;
 	}
-	let { meeting, warnings, open, fresh, ontoggle, ondelete, onchange }: Props = $props();
+	let { meeting, warnings, open, fresh, ontoggle, ondelete, onchange, onkeep }: Props = $props();
 	const uid = $props.id();
 
 	let card: HTMLElement | undefined = $state();
@@ -52,6 +63,12 @@
 		meeting.start !== null && meeting.end !== null && meeting.end <= meeting.start
 	);
 	const typeName = $derived(meeting.type && { lec: 'Lecture', lab: 'Lab' }[meeting.type]);
+
+	/** Another reading was picked, so the button that was pressed is about to go */
+	function pick(change: Doubt['options'][number]['change']) {
+		card?.querySelector<HTMLElement>('[data-summary]')?.focus({ preventScroll: true });
+		onchange(change as Partial<Omit<Meeting, 'id' | 'flags'>>);
+	}
 
 	/** Where a warning is printed: under the first field it is about */
 	function area(field: Field) {
@@ -126,10 +143,36 @@
 	</p>
 {/snippet}
 
+{#snippet asked(item: Warning, id: string)}
+	<div>
+		{@render warning(item.text, id)}
+		{#if item.doubt && (open || !item.asked) && (item.doubt.keep || item.doubt.options.length)}
+			{const { flag, keep, options } = $derived(item.doubt)}
+			<div class="answers">
+				{#if keep}
+					<button type="button" class="d-btn" aria-describedby={id} onclick={() => onkeep(flag)}>
+						{keep}
+					</button>
+				{/if}
+				{#each options as option (option.label)}
+					<button
+						type="button"
+						class="d-btn"
+						aria-describedby={id}
+						onclick={() => pick(option.change)}
+					>
+						{option.label}
+					</button>
+				{/each}
+			</div>
+		{/if}
+	</div>
+{/snippet}
+
 {#snippet under(name: string)}
 	{#each shown as item, i (i)}
 		{#if area(item.fields[0] ?? 'code') === name}
-			{@render warning(item.text, `${uid}-w${i}`)}
+			{@render asked(item, `${uid}-w${i}`)}
 		{/if}
 	{/each}
 {/snippet}
@@ -202,7 +245,7 @@
 	{#if !open && shown.length}
 		<div class="closed-warnings">
 			{#each shown as item, i (i)}
-				{@render warning(item.text, `${uid}-w${i}`)}
+				{@render asked(item, `${uid}-w${i}`)}
 			{/each}
 		</div>
 	{/if}
@@ -380,6 +423,18 @@
 	.warning svg {
 		flex: none;
 		margin-top: 2px;
+	}
+
+	.answers {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-block: 8px 4px;
+		padding-left: 24px;
+	}
+
+	.answers :global(.d-btn) {
+		--d-btn-color: var(--btn-on-card);
 	}
 
 	.body {

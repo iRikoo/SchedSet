@@ -68,11 +68,19 @@ export interface Issue {
 	blocks: boolean;
 }
 
+/** A line that looked like a class but could not be used. In memory only, never saved. */
+export interface UnreadLine {
+	text: string;
+	/** 'list-full' is a class past the limit */
+	reason: 'time-no-code' | 'code-no-time' | 'unknown-row' | 'list-full';
+	/** What could be read from it, to start a class with. Usually one, more for several meetings. */
+	drafts: Omit<Meeting, 'id'>[];
+}
+
 /** What reading a pasted schedule or a file gives back */
 export interface ParseResult {
 	meetings: Meeting[];
-	/** Lines that looked like classes but could not be used, and classes past the limit. In memory only. */
-	leftovers: { text: string; reason: 'time-no-code' | 'code-no-time' | 'unknown-row' }[];
+	leftovers: UnreadLine[];
 	ignoredCount: number;
 	layout: 'list' | 'grid' | 'none';
 }
@@ -100,6 +108,8 @@ export interface ScheduleStore {
 	readonly style: StyleName;
 	readonly label: string;
 	readonly unreadCount: number;
+	/** The unread lines themselves. Fewer than unreadCount after a refresh, because only the number is saved. */
+	readonly unreadLines: readonly UnreadLine[];
 	readonly issues: readonly Issue[];
 	/** false while the list is empty or any issue blocks */
 	readonly canConfirm: boolean;
@@ -115,11 +125,13 @@ export interface ScheduleStore {
 	update(id: string, change: Partial<Omit<Meeting, 'id' | 'flags'>>): void;
 	remove(id: string): void;
 	/** Marks doubts of one kind as looked at, without changing any value */
-	answerFlags(ids: readonly string[], kind: FlagKind): void;
-	replaceAll(meetings: readonly Meeting[], unreadCount: number): void;
-	append(meetings: readonly Meeting[], unreadCount: number): void;
-	/** One unread line was added as a class or dismissed */
-	settleUnread(): void;
+	answerFlags(ids: readonly string[], kind: FlagKind, field?: Field): void;
+	replaceAll(meetings: readonly Meeting[], unread: readonly UnreadLine[]): void;
+	append(meetings: readonly Meeting[], unread: readonly UnreadLine[]): void;
+	/** Adds what could be read from the line as a class, and returns its id, or '' when the list is full */
+	addUnread(line: UnreadLine): string;
+	/** The line is not a class. null dismisses every line whose text is gone. */
+	dismissUnread(line: UnreadLine | null): void;
 	confirm(): void;
 	undo(): void;
 	setStyle(style: StyleName): void;

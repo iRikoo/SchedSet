@@ -1,8 +1,20 @@
 <script lang="ts">
 	import { flushSync, onMount } from 'svelte';
 	import { LIMITS } from '#lib/schedule/schema.ts';
-	import type { Field, Issue, Meeting, ScheduleStore } from '#lib/schedule/types.ts';
-	import ClassCard from './ClassCard.svelte';
+	import type {
+		Field,
+		Issue,
+		Meeting,
+		ReadFlag,
+		ScheduleStore,
+		UnreadLine
+	} from '#lib/schedule/types.ts';
+	import Doubts from '../Doubts.svelte';
+	import PasteBox from '../PasteBox.svelte';
+	import UnreadLines from '../UnreadLines.svelte';
+	import ClassCard, { type Warning } from './ClassCard.svelte';
+	import { doubtKey, groupDoubts, type DoubtGroup } from './doubt-groups.ts';
+	import { doubtOf } from './doubt-text.ts';
 	import { issueText } from './issue-text.ts';
 	import { watchPress } from './press.svelte.ts';
 
@@ -28,11 +40,23 @@
 					.sort((a, b) => Number(a === 'days') - Number(b === 'days'));
 			case 'invalid-range':
 				return ['end', 'start'];
-			case 'open-flag':
-				return meeting.flags.filter((f) => !f.confirmed).map((f) => f.field);
 			default:
 				return ['start', 'end', 'days'];
 		}
+	}
+
+	/** Doubts the student chose to go through one by one */
+	let alone = $state.raw<ReadonlySet<string>>(new Set());
+	const groups = $derived(groupDoubts(store.meetings, alone));
+	const grouped = $derived(
+		new Set(groups.flatMap(({ kind, classes }) => classes.map((m) => doubtKey(m, kind))))
+	);
+
+	/** "The end time could not be read" already says that an end time is needed */
+	function saidByDoubt(issue: Issue, meeting: Meeting) {
+		if (issue.kind !== 'missing-code' && issue.kind !== 'missing-schedule') return false;
+		const unread = meeting.flags.filter((f) => f.kind === 'unread' && !f.confirmed);
+		return fieldsOf(issue, meeting).every((field) => unread.some((f) => f.field === field));
 	}
 
 	const warnings = $derived(
@@ -40,12 +64,29 @@
 			store.meetings.map((meeting) => [
 				meeting.id,
 				store.issues
-					.filter((issue) => issue.ids.includes(meeting.id))
-					.map((issue) => ({
-						text: issueText(issue, meeting.id, store.meetings),
-						fields: fieldsOf(issue, meeting),
-						missing: issue.kind === 'missing-code' || issue.kind === 'missing-schedule'
-					}))
+					.filter((issue) => issue.ids.includes(meeting.id) && !saidByDoubt(issue, meeting))
+					.flatMap((issue): Warning[] =>
+						issue.kind === 'open-flag'
+							? meeting.flags
+									.filter((flag) => !flag.confirmed)
+									.map((flag) => {
+										const doubt = doubtOf(flag, meeting);
+										return {
+											text: doubt.text,
+											fields: [flag.field],
+											missing: false,
+											doubt,
+											asked: grouped.has(doubtKey(meeting, flag.kind))
+										};
+									})
+							: [
+									{
+										text: issueText(issue, meeting.id, store.meetings),
+										fields: fieldsOf(issue, meeting),
+										missing: issue.kind === 'missing-code' || issue.kind === 'missing-schedule'
+									}
+								]
+					)
 			])
 		)
 	);
@@ -109,6 +150,39 @@
 		store.update(id, update);
 	}
 
+	function keep(id: string, { kind, field }: ReadFlag) {
+		store.answerFlags([id], kind, field);
+		// The button that was pressed is gone now
+		flushSync();
+		focusCard(id);
+	}
+
+	function answerAll({ kind, classes }: DoubtGroup) {
+		store.answerFlags(
+			classes.map((m) => m.id),
+			kind
+		);
+		flushSync();
+		focusCard(classes[0]!.id);
+	}
+
+	function checkEach({ kind, classes }: DoubtGroup) {
+		alone = new Set([...alone, ...classes.map((m) => doubtKey(m, kind))]);
+		openCard(classes[0]!.id);
+	}
+
+	function openCard(id: string) {
+		openId = id;
+		freshId = null;
+		flushSync();
+		focusCard(id);
+	}
+
+	function addUnread(line: UnreadLine) {
+		const id = store.addUnread(line);
+		if (id) openCard(id);
+	}
+
 	function remove(id: string) {
 		const index = store.meetings.findIndex((m) => m.id === id);
 		if (index < 0) return;
@@ -149,11 +223,12 @@
 </script>
 
 <div class="editor" bind:this={list}>
+	<PasteBox {store} />
+	<UnreadLines {store} {full} onadd={addUnread} />
+	<Doubts {groups} onyes={answerAll} oneach={checkEach} />
+
 	{#if store.meetings.length === 0}
-		<div class="empty">
-			<p><strong>No classes yet</strong></p>
-			<p>Add your first one. It only takes a code, days and times.</p>
-		</div>
+		<p class="or">Or add your classes yourself. Each one takes a code, days and times.</p>
 	{:else}
 		<ul>
 			{#each store.meetings as meeting (meeting.id)}
@@ -166,6 +241,7 @@
 						ontoggle={() => toggle(meeting.id)}
 						ondelete={() => remove(meeting.id)}
 						onchange={(update) => change(meeting.id, update)}
+						onkeep={(flag) => keep(meeting.id, flag)}
 					/>
 				</li>
 			{/each}
@@ -271,19 +347,9 @@
 		list-style: none;
 	}
 
-	.empty {
-		padding: 32px 20px;
-		border: 1px solid var(--card-border);
-		border-radius: var(--radius-box);
-		background: var(--card-bg);
-		box-shadow: var(--shadow-card);
-		text-align: center;
-	}
-
-	.empty p + p {
-		margin-top: 4px;
+	.or {
+		margin-top: 8px;
 		color: var(--text-muted);
-		text-wrap: balance;
 	}
 
 	.actions {

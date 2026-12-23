@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { twelveSubjects } from './fixtures.ts';
 import { STORAGE_KEY, type DeviceStorage } from './storage.ts';
 import { createScheduleStore } from './store.svelte.ts';
-import type { Meeting, ReadFlag, SavedState, ScheduleStore } from './types.ts';
+import type { Meeting, ReadFlag, SavedState, ScheduleStore, UnreadLine } from './types.ts';
 
 function fakeStorage() {
 	const data = new Map<string, string>();
@@ -38,10 +38,17 @@ const make = (change: Partial<Meeting> = {}): Meeting => ({
 function withClass(change: Partial<Meeting> = {}) {
 	const storage = fakeStorage();
 	const store = createScheduleStore(storage);
-	store.replaceAll([make(change)], 0);
+	store.replaceAll([make(change)], []);
 	return { store, storage };
 }
 const first = (store: ScheduleStore) => store.meetings[0]!;
+/** Unread lines, each with a time but no code */
+const lines = (n: number): UnreadLine[] =>
+	Array.from({ length: n }, (_, i) => ({
+		text: `line ${i}`,
+		reason: 'time-no-code',
+		drafts: [{ code: '', days: [0], start: 480, end: 540, flags: [] }]
+	}));
 const flagged = (...flags: ReadFlag[]) => withClass({ flags }).store;
 const left = (store: ScheduleStore) => first(store).flags.map((f) => `${f.kind}/${f.field}`);
 
@@ -72,7 +79,7 @@ describe('a new store', () => {
 	it('loads what a first store saved', () => {
 		const storage = fakeStorage();
 		const one = createScheduleStore(storage);
-		one.replaceAll(twelveSubjects, 2);
+		one.replaceAll(twelveSubjects, lines(2));
 		one.setStyle('dark');
 		one.setLabel('BSIT 3A');
 		const two = createScheduleStore(storage);
@@ -283,6 +290,8 @@ describe('doubts', () => {
 
 	it('marks one kind as looked at without changing values', () => {
 		const store = flagged(ampm, { kind: 'ambiguous-day', field: 'days' });
+		store.answerFlags(['a'], 'missing-ampm', 'days');
+		expect(first(store).flags.some((flag) => flag.confirmed)).toBe(false);
 		store.answerFlags(['a'], 'missing-ampm');
 		expect(first(store).flags).toEqual([
 			{ ...ampm, confirmed: true },
@@ -310,7 +319,7 @@ describe('many classes at once', () => {
 
 	it('replaces the list and the unread count', () => {
 		const { store } = withClass();
-		store.replaceAll([make({ id: 'b', code: 'GE 5' })], 3);
+		store.replaceAll([make({ id: 'b', code: 'GE 5' })], lines(3));
 		expect(store.meetings.map((m) => m.id)).toEqual(['b']);
 		expect(store.unreadCount).toBe(3);
 		expect(store.colors).toEqual({ IT301: 0, GE5: 1 });
@@ -318,15 +327,15 @@ describe('many classes at once', () => {
 
 	it('appends and adds up the unread lines', () => {
 		const { store } = withClass();
-		store.append([make({ id: 'b' })], 2);
-		store.append([], 1);
+		store.append([make({ id: 'b' })], lines(2));
+		store.append([], lines(1));
 		expect(store.meetings.map((m) => m.id)).toEqual(['a', 'b']);
 		expect(store.unreadCount).toBe(3);
 	});
 
 	it('gives a new id to a class whose id is taken', () => {
 		const { store } = withClass();
-		store.append([make()], 0);
+		store.append([make()], []);
 		expect(new Set(store.meetings.map((m) => m.id)).size).toBe(2);
 		expect(store.savedOnDevice).toBe(true);
 	});
@@ -334,22 +343,64 @@ describe('many classes at once', () => {
 	it('refuses more than 60 and changes nothing', () => {
 		const { store } = withClass();
 		const list = store.meetings;
-		expect(() => store.replaceAll(many(61), 0)).toThrow(RangeError);
-		expect(() => store.append(many(60), 1)).toThrow(RangeError);
+		expect(() => store.replaceAll(many(61), [])).toThrow(RangeError);
+		expect(() => store.append(many(60), lines(1))).toThrow(RangeError);
 		expect(store.meetings).toBe(list);
 		expect(store.unreadCount).toBe(0);
-		store.append(many(59), 0);
+		store.append(many(59), []);
 		expect(store.meetings).toHaveLength(60);
 	});
 
-	it('settles one unread line at a time', () => {
+	it('adds an unread line as a class, or dismisses it, in one undo step each', () => {
 		const store = createScheduleStore(null);
-		store.replaceAll([], 1);
-		store.settleUnread();
+		const [one, two] = lines(2);
+		store.replaceAll([], [one!, two!]);
+		const id = store.addUnread(one!);
+		expect(store.meetings).toMatchObject([{ id, code: '', days: [0], start: 480 }]);
+		expect(store.unreadLines).toEqual([two]);
+		store.dismissUnread(two!);
 		expect(store.unreadCount).toBe(0);
-		store.settleUnread();
-		expect(store.unreadCount).toBe(0);
-		expect(undoSteps(store)).toBe(2);
+		store.undo();
+		expect(store.unreadLines).toEqual([two]);
+		store.undo();
+		expect(store.meetings).toEqual([]);
+		expect(store.unreadLines).toEqual([one, two]);
+		// Already used, so a second tap does nothing
+		store.addUnread(one!);
+		expect(store.addUnread(one!)).toBe('');
+		expect(store.meetings).toHaveLength(1);
+	});
+
+	it('saves only the number of unread lines, and lets the old ones be dismissed', () => {
+		const { store, storage } = withClass();
+		store.append([], lines(2));
+		expect(storage.data.get(STORAGE_KEY)).not.toContain('line 0');
+		const later = createScheduleStore(storage);
+		expect(later.unreadCount).toBe(2);
+		expect(later.unreadLines).toEqual([]);
+		later.append([], lines(1));
+		later.dismissUnread(null);
+		expect(later.unreadCount).toBe(1);
+		expect(later.unreadLines).toHaveLength(1);
+	});
+
+	it('brings back the old classes and unread lines after undoing a paste', () => {
+		const { store } = withClass();
+		const old = lines(1);
+		store.append([], old);
+		store.replaceAll([make({ id: 'b', code: 'GE 5' })], lines(3));
+		store.undo();
+		expect(first(store).code).toBe('IT 301');
+		expect(store.unreadLines).toEqual(old);
+		expect(store.unreadCount).toBe(1);
+	});
+
+	it('keeps an unread line when the list is full', () => {
+		const store = createScheduleStore(null);
+		const [line] = lines(1);
+		store.replaceAll(many(60), [line!]);
+		expect(store.addUnread(line!)).toBe('');
+		expect(store.unreadCount).toBe(1);
 	});
 });
 
@@ -378,7 +429,7 @@ describe('confirming', () => {
 	it('is not confirmed while unread lines are left', () => {
 		const { store } = withClass();
 		store.confirm();
-		store.append([], 1);
+		store.append([], lines(1));
 		expect(store.confirmed).toBe(false);
 		expect(store.canConfirm).toBe(false);
 	});
@@ -444,7 +495,7 @@ describe('after a reload', () => {
 		const { store } = withClass();
 		store.update('a', { name: 'Ethics', room: 'R1' });
 		const storage = fakeStorage();
-		createScheduleStore(storage).replaceAll(store.meetings, 0);
+		createScheduleStore(storage).replaceAll(store.meetings, []);
 		const written = saved(storage);
 		const reordered = written.meetings.map((m) => Object.fromEntries(Object.entries(m).reverse()));
 		store.syncFrom(JSON.stringify({ ...written, meetings: reordered }));
@@ -515,7 +566,7 @@ describe('syncFrom', () => {
 		const { store, storage } = withClass();
 		const other = fakeStorage();
 		const second = createScheduleStore(other);
-		second.replaceAll([make({ id: 'b', code: 'GE 5' })], 1);
+		second.replaceAll([make({ id: 'b', code: 'GE 5' })], lines(1));
 		second.setLabel('other');
 		second.setStyle('dark');
 		return { store, storage, raw: other.data.get(STORAGE_KEY)! };
