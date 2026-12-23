@@ -1,10 +1,10 @@
 import { subjectKey } from '../schedule/keys.ts';
 import { DAY_SHORT, formatTime } from '../schedule/format.ts';
 import type { Day, Meeting } from '../schedule/types.ts';
-import { boxLines, padding, type Sizes } from './fit.ts';
+import { boxLines, padding, timeForms, type Sizes } from './fit.ts';
 import { arrange } from './overlap.ts';
 import { ASCENT, DESCENT, ellipsize } from './text.ts';
-import type { Box, LayoutResult, Measure, Rect, Target, TextLine } from './types.ts';
+import type { Box, LayoutResult, Measure, Rect, Target, TextLine, Weight } from './types.ts';
 
 /** Sizes in design units. A wallpaper is 1080 units wide, an A4 page 3508. */
 const DESIGN = {
@@ -14,9 +14,9 @@ const DESIGN = {
 		title: 68,
 		day: 36,
 		hour: 24,
-		code: 50,
+		code: 40,
 		codeMin: 19,
-		detail: 30,
+		detail: 29,
 		detailMin: 23,
 		gap: 6,
 		chipsPerRow: 3
@@ -64,7 +64,37 @@ function sizesFor(width: number, design: Design, unit: number): Sizes {
 		code: clamp(inner / 3.3, design.codeMin * unit, design.code * unit),
 		codeMin: design.codeMin * unit,
 		detail: clamp(inner / 5.2, design.detailMin * unit, design.detail * unit),
-		detailMin: design.detailMin * unit
+		detailMin: design.detailMin * unit,
+		ampm: true
+	};
+}
+
+/**
+ * One size for the codes and one for the times of all the classes that fill their column. Text in many
+ * sizes looks restless, so the longest one sets the size. It only goes down so far: past that, the
+ * long ones shrink alone.
+ */
+function shareSizes(
+	classes: readonly Timed[],
+	column: { width: number; height: number },
+	sizes: Sizes,
+	measure: Measure
+): Sizes {
+	const pad = padding(column, sizes.unit);
+	const width = column.width - pad.left - pad.right;
+	/** The largest size, up to `most`, at which every text fits on one line */
+	const shared = (texts: string[], weight: Weight, least: number, most: number) => {
+		const widest = Math.max(0, ...texts.map((text) => measure(text, most, weight)));
+		return widest > width ? Math.max(least, (most * width * 0.995) / widest) : most;
+	};
+	const codes = classes.map((m) => m.code || 'No code');
+	const times = (ampm: boolean) =>
+		classes.map((m) => timeForms(m.start, m.end, { ...sizes, ampm })[0]!.lines[0]!);
+	return {
+		...sizes,
+		code: shared(codes, 700, Math.max(sizes.codeMin, sizes.code * 0.82), sizes.code),
+		detail: shared(times(false), 500, sizes.detailMin, sizes.detail),
+		ampm: times(true).every((time) => measure(time, sizes.detail, 500) <= width)
 	};
 }
 
@@ -165,7 +195,7 @@ export function layout(
 
 	const hourSize = design.hour * unit;
 	const daySize = design.day * unit;
-	const gutter = measure('12 PM', hourSize, 400) + 10 * unit;
+	const gutter = measure('12 PM', hourSize, 500) + 10 * unit;
 	const gridX = margin + gutter;
 	const gridWidth = target.width - margin - gridX;
 
@@ -191,8 +221,15 @@ export function layout(
 	const column = grid.width / shownDays.length;
 
 	const gap = design.gap * unit;
-	const sizes = sizesFor(column - gap, design, unit);
-	const indent = padding({ width: column - gap, height: grid.height }, sizes.unit).left;
+	const whole = { width: column - gap, height: grid.height };
+	const arranged = shownDays.map((day) => arrange(classes.filter((m) => m.days.includes(day))));
+	const sizes = shareSizes(
+		arranged.flat().filter((m) => m.wide === m.lanes),
+		whole,
+		sizesFor(whole.width, design, unit),
+		measure
+	);
+	const indent = padding(whole, sizes.unit).left;
 	const days = shownDays.map((day, i) => ({
 		day,
 		rect: { x: grid.x + i * column, y: grid.y, width: column, height: grid.height },
@@ -215,14 +252,14 @@ export function layout(
 				x: gridX - 10 * unit,
 				y: at + hourSize * 0.35,
 				size: hourSize,
-				weight: 400 as const,
+				weight: 500 as const,
 				anchor: 'end' as const
 			}
 		};
 	});
 
-	const boxes: Box[] = days.flatMap(({ day, rect }) =>
-		arrange(classes.filter((m) => m.days.includes(day))).map((m): Box => {
+	const boxes: Box[] = days.flatMap(({ day, rect }, i) =>
+		arranged[i]!.map((m): Box => {
 			const lane = (rect.width - gap) / m.lanes;
 			const between = m.lane + m.wide < m.lanes ? Math.min(gap / 2, lane * 0.1) : 0;
 			const box = {

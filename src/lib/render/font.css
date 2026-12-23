@@ -1,8 +1,8 @@
 /* The Latin cut only: enough for class codes, names and ñ, and small enough to embed in a saved file */
 @font-face {
-	font-family: 'Gabarito Variable';
+	font-family: 'Figtree Variable';
 	font-style: normal;
 	font-display: swap;
-	font-weight: 400 900;
-	src: url('@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2') format('woff2');
+	font-weight: 300 900;
+	src: url('@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2');
 }

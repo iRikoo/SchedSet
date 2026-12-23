@@ -10,7 +10,7 @@ export interface Target {
 	clearBottom: number;
 }
 
-export type Weight = 400 | 700;
+export type Weight = 500 | 700;
 
 /** Width of a line of text in pixels. Passed in, so the layout can be tested without a browser. */
 export type Measure = (text: string, size: number, weight: Weight) => number;

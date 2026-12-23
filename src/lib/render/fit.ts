@@ -11,6 +11,8 @@ export interface Sizes {
 	codeMin: number;
 	detail: number;
 	detailMin: number;
+	/** Whether there is room for AM and PM. The same for every box, so they do not come and go. */
+	ampm: boolean;
 }
 
 interface Row {
@@ -22,14 +24,14 @@ interface Row {
 }
 
 const CODE_LEADING = 1.02;
-const DETAIL_LEADING = 1.15;
+const DETAIL_LEADING = 1.2;
 
 /** The space around the text of a box. The day above it starts at the same place. */
 export function padding(rect: Pick<Rect, 'width' | 'height'>, unit: number) {
 	const y = Math.min(12 * unit, rect.height * 0.08);
 	if (rect.width >= 240 * unit)
 		return { left: 20 * unit, right: 14 * unit, y: Math.min(16 * unit, y * 1.3) };
-	if (rect.width >= 120 * unit) return { left: 13 * unit, right: 7 * unit, y };
+	if (rect.width >= 120 * unit) return { left: 12 * unit, right: 8 * unit, y };
 	if (rect.width >= 64 * unit) return { left: 8 * unit, right: 3 * unit, y };
 	const side = rect.width * 0.06;
 	return { left: side, right: side, y };
@@ -87,17 +89,18 @@ function codeLines(
  * Ways to write the time, best first. Large letters on one line are worth more than AM and PM, which
  * the hours down the side also show. A second line often costs the room.
  */
-function timeForms(start: number, end: number, sizes: Sizes) {
+export function timeForms(start: number, end: number, sizes: Sizes) {
 	const range = formatRange(start, end);
 	const [from, to] = range.split(' – ') as [string, string];
 	const bare = (time: string) => time.replace(/ [AP]M$/, '');
 	const short = `${bare(from)}–${bare(to)}`;
-	const { detail, detailMin } = sizes;
+	const { detail, detailMin, ampm } = sizes;
+	const whole = (size: number, lines: string[]) => (ampm ? [{ size, lines }] : []);
 	return [
-		{ size: detail, lines: [range] },
-		{ size: detail, lines: [`${from}–${to}`] },
+		...whole(detail, [range]),
+		...whole(detail, [`${from}–${to}`]),
 		{ size: detail, lines: [short] },
-		{ size: detailMin, lines: [`${from}–${to}`] },
+		...whole(detailMin, [`${from}–${to}`]),
 		{ size: detailMin, lines: [short] },
 		{ size: detail, lines: [`${from} –`, to] },
 		{ size: detailMin, lines: [`${from} –`, to] },
@@ -116,7 +119,7 @@ function fitTime(
 	const fits = timeForms(start, end, sizes).find(
 		({ size, lines }) =>
 			lines.length * size * DETAIL_LEADING <= height &&
-			lines.every((line) => measure(line, size, 400) <= width)
+			lines.every((line) => measure(line, size, 500) <= width)
 	);
 	return fits ?? null;
 }
@@ -157,7 +160,7 @@ export function boxLines(
 		const add = (lines: string[], size: number) => {
 			for (const text of lines) {
 				const step = size * DETAIL_LEADING;
-				rows.push({ text, size, weight: 400, at: used + step - size * DESCENT });
+				rows.push({ text, size, weight: 500, at: used + step - size * DESCENT });
 				used += step;
 			}
 		};
@@ -168,24 +171,24 @@ export function boxLines(
 			if (meeting.room) {
 				if (room(size) < 1) return;
 				const both = type ? `${meeting.room} · ${type}` : '';
-				if (both && measure(both, size, 400) <= width) {
+				if (both && measure(both, size, 500) <= width) {
 					add([both], size);
 					typeShown = true;
 				} else {
 					const most = Math.min(2, room(size));
-					const { lines } = wrap(meeting.room, width, size, 400, measure, most);
+					const { lines } = wrap(meeting.room, width, size, 500, measure, most);
 					if (!readable(lines[0]!)) return;
 					add(lines, size);
 				}
 				score += 2;
 			}
 			if (type && !typeShown) {
-				if (room(size) < 1 || measure(type, size, 400) > width) return;
+				if (room(size) < 1 || measure(type, size, 500) > width) return;
 				add([type], size);
 			}
 			if (meeting.name && room(size) >= 1) {
 				const most = Math.min(3, room(size));
-				const { lines, whole } = wrap(meeting.name, width, size, 400, measure, most);
+				const { lines, whole } = wrap(meeting.name, width, size, 500, measure, most);
 				// Only the end may be cut off. One cut-off line, or a cut-off word before others, is clutter.
 				const start = lines.slice(0, -1);
 				if (whole || (start.length && start.every((line) => !line.endsWith('…')))) add(lines, size);

@@ -1,4 +1,4 @@
-import fontUrl from '@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2?url';
+import fontUrl from '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url';
 import { flushSync, mount, unmount } from 'svelte';
 import { FONT_FAMILY } from '#lib/render/measure.ts';
 import ScheduleSvg from '#lib/render/ScheduleSvg.svelte';
@@ -12,7 +12,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 // whether the drawing used the schedule's font, because phones may draw before that is ready.
 const PROBE = 'mmWWiillñ 7:30 PM';
 const PROBE_SIZE = 60;
-const PROBE_WEIGHTS = [400, 700];
+const PROBE_WEIGHTS = [500, 700];
 const PROBE_ROW = 110;
 const PROBE_WIDTH = 900;
 const STRIP = PROBE_ROW * PROBE_WEIGHTS.length;
@@ -31,7 +31,7 @@ export function loadFont(): Promise<string> {
 		const response = await fetch(fontUrl);
 		if (!response.ok) throw new Error(`The font did not load (${response.status})`);
 		const bytes = await response.arrayBuffer();
-		const face = new FontFace(FONT_FAMILY, bytes, { weight: '400 900' });
+		const face = new FontFace(FONT_FAMILY, bytes, { weight: '300 900' });
 		document.fonts.add(await face.load());
 		const binary = Array.from(new Uint8Array(bytes), (byte) => String.fromCharCode(byte)).join('');
 		return `data:font/woff2;base64,${btoa(binary)}`;
@@ -51,7 +51,7 @@ function svgFile(layout: LayoutResult, colors: StyleColors, fontData: string): s
 	svg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height + STRIP}`);
 
 	const style = document.createElementNS(SVG, 'style');
-	style.textContent = `@font-face{font-family:'${FONT_FAMILY}';font-weight:400 900;src:url(${fontData}) format('woff2')}`;
+	style.textContent = `@font-face{font-family:'${FONT_FAMILY}';font-weight:300 900;src:url(${fontData}) format('woff2')}`;
 	svg.prepend(style);
 	PROBE_WEIGHTS.forEach((weight, i) => {
 		const text = document.createElementNS(SVG, 'text');

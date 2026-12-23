@@ -33,20 +33,20 @@ const EDGES = [
 	'#96694a'
 ];
 
-/** The same hues, dark enough to be letters on grey */
-const INKS = [
-	'#1c5fb8',
-	'#a84a00',
-	'#1c7440',
-	'#b02a70',
-	'#6a3dbd',
-	'#7d5c00',
-	'#0a6f66',
-	'#b52d29',
-	'#3d47b5',
-	'#506c10',
-	'#076b8a',
-	'#7a5236'
+/** A breath of the same hues, each with a dark ink of its own for the code */
+const SOFT: [fill: string, code: string][] = [
+	['#e2edfb', '#18519c'],
+	['#fcebdd', '#8f3f00'],
+	['#e2f1e8', '#186336'],
+	['#f9e5ef', '#96245f'],
+	['#eee7f9', '#5a34a1'],
+	['#f7f0db', '#6a4e00'],
+	['#ddf1ef', '#085e57'],
+	['#fae5e4', '#9a2623'],
+	['#e6e7f7', '#343c9a'],
+	['#ebf0e0', '#445c0e'],
+	['#ddf0f6', '#065b75'],
+	['#f0eae6', '#68462e']
 ];
 // Like highlighters. One dark ink of the same hue on each.
 const BRIGHT: [fill: string, text: string][] = [
@@ -71,7 +71,7 @@ export const STYLES: Record<StyleName, StyleColors> = {
 		text: '#1d1d1f',
 		muted: '#6e6e73',
 		line: '#ececf0',
-		slots: EDGES.map((edge, i) => ({ fill: '#f1f2f5', code: INKS[i]!, text: '#3a3a40', edge }))
+		slots: SOFT.map(([fill, code], i) => ({ fill, code, text: '#3a3a40', edge: EDGES[i]! }))
 	},
 	colorful: {
 		background: '#ffffff',

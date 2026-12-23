@@ -30,7 +30,7 @@ describe('wrap', () => {
 			lines: ['LONG', 'CODE'],
 			whole: true
 		});
-		expect(wrap('ONE TWO SIX', 30, 10, 400, measure, 2)).toEqual({
+		expect(wrap('ONE TWO SIX', 30, 10, 500, measure, 2)).toEqual({
 			lines: ['ONE', 'TWO S…'],
 			whole: false
 		});

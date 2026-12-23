@@ -6,7 +6,7 @@
 		$props();
 
 	// Presentation attributes only: a saved copy of this drawing has no stylesheet to go with it
-	const FONTS = "'Gabarito Variable', Gabarito, 'Trebuchet MS', sans-serif";
+	const FONTS = "'Figtree Variable', Figtree, 'Trebuchet MS', sans-serif";
 
 	/** Line weight that looks the same on a phone screen and on paper */
 	let stroke = $derived(Math.min(layout.width, layout.height) / 540);

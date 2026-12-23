@@ -162,7 +162,7 @@ describe.each(Object.entries(lists))('%s', (_, meetings) => {
 			const wrong = result.boxes.filter((box) => {
 				const m = meetings.find((x) => x.id === box.meetingId)!;
 				const text = box.lines
-					.filter((l) => l.weight === 400)
+					.filter((l) => l.weight === 500)
 					.map((l) => l.text)
 					.join(' ');
 				const times = [...text.matchAll(/\d{1,2}:\d\d( [AP]M)?/g)].map((match) => match[0]);
@@ -265,9 +265,40 @@ describe('layout', () => {
 	});
 
 	it('wraps a long code at a space before shrinking it', () => {
-		const result = draw([make('LONG CODE', [0], 480, 660)], android);
+		const result = draw([make('LONGER CODE', [0], 480, 660)], android);
 		const texts = result.boxes[0]!.lines.map((l) => l.text);
-		expect(texts.slice(0, 2)).toEqual(['LONG', 'CODE']);
+		expect(texts.slice(0, 2)).toEqual(['LONGER', 'CODE']);
+	});
+
+	it('writes all codes in the size that the longest one needs', () => {
+		const list = [make('HCI', [0], 480, 600), make('NETWORKING', [1], 480, 600)];
+		const sizes = draw(list, android).boxes.map((b) => b.lines[0]!.size);
+		expect(sizes[0]).toBe(sizes[1]);
+		expect(sizes[0]).toBeLessThan(draw([list[0]!], android).boxes[0]!.lines[0]!.size);
+	});
+
+	it('writes all times in the size that the longest one needs', () => {
+		const list = [make('A', [0], 480, 600), make('B', [5], 630, 750)];
+		const sizes = draw(list, android).boxes.map((b) => b.lines[1]!.size);
+		expect(sizes[0]).toBe(sizes[1]);
+	});
+
+	it('does not let one very long code make the others tiny', () => {
+		const list = [make('HCI', [0], 480, 600), make('ELECTROMAGNETISM', [1], 480, 600)];
+		const [short, long] = draw(list, android).boxes.map((b) => b.lines[0]!.size);
+		expect(short).toBeGreaterThan(32);
+		expect(long).toBeLessThan(short!);
+	});
+
+	it('writes AM and PM on every class or on none', () => {
+		const list = [make('A', [0], 480, 600), make('B', [1], 630, 750)];
+		for (const [target, shown] of [
+			[android, false],
+			[targets.a4!, true]
+		] as const) {
+			const times = draw(list, target).boxes.map((b) => b.lines[1]!.text);
+			expect(times.map((time) => /[AP]M/.test(time))).toEqual([shown, shown]);
+		}
 	});
 
 	it('breaks a long code inside the word rather than cutting it', () => {
@@ -306,7 +337,7 @@ describe('layout', () => {
 		const texts = draw(list, android).boxes[0]!.lines.map((l) => l.text);
 		expect(texts).not.toContain('Networking');
 		expect(texts[0]).toBe('IT 1');
-		expect(texts.join(' ')).toContain('9:00 AM');
+		expect(texts.join(' ')).toContain('8:00–9:00');
 	});
 
 	it('lists classes with no set time under the grid', () => {
