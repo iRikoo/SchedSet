@@ -97,6 +97,9 @@
 	/* For doubt text and icons. daisyUI's warning color is too pale to read on white. */
 	--warning-text: #8a5000;
 
+	/* The rim around the phone in the preview */
+	--bezel: #1d1d1f;
+
 	/* Smaller input text makes iPhones zoom in */
 	--font-size-min: 1rem;
 
@@ -111,8 +114,10 @@
 	--card-bg: var(--bg-elevated);
 	--card-border: var(--line);
 	--btn-on-card: var(--line);
-	--shadow-card: none;
+	/* Not none, which would cancel every other shadow it is listed with */
+	--shadow-card: 0 0 transparent;
 	--warning-text: #ff9f0a;
+	--bezel: #2c2c2e;
 }
 
 @theme {
@@ -148,6 +153,55 @@
 	:focus-visible {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 3px;
+	}
+}
+
+/* Buttons give a little when pressed */
+.d-btn {
+	transition-property: color, background-color, border-color, box-shadow, transform, scale;
+}
+
+/* The raised pill that slides to the picked option. Takes --i, the option's place, and --n, how many. */
+.slide-thumb {
+	position: absolute;
+	inset: 2px auto 2px 2px;
+	width: calc((100% - 4px) / var(--n));
+	border-radius: 999px;
+	background: var(--bg-raised);
+	box-shadow: var(--shadow-raised);
+	transform: translateX(calc(var(--i) * 100%));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.d-btn:active:not([aria-disabled='true']) {
+		scale: 0.97;
+	}
+
+	.slide-thumb {
+		transition: transform 220ms ease-out;
+	}
+
+	/* Panels and dialogs that show up while the page is in use */
+	.arrive,
+	dialog[open] {
+		animation: arrive 200ms ease-out;
+	}
+
+	dialog[open]::backdrop {
+		animation: fade 200ms ease-out;
+	}
+}
+
+@keyframes arrive {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+@keyframes fade {
+	from {
+		opacity: 0;
 	}
 }
 

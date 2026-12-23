@@ -21,7 +21,7 @@
 </script>
 
 {#if store.unreadCount > 0}
-	<section aria-labelledby="unread">
+	<section class="arrive" aria-labelledby="unread">
 		<h3 id="unread">
 			{count(store.unreadCount)}
 			{store.unreadCount === 1 ? 'was not read' : 'were not read'}

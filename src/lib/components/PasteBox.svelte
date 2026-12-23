@@ -6,7 +6,12 @@
 	import { LIMITS } from '#lib/schedule/schema.ts';
 	import type { ParseResult, ScheduleStore } from '#lib/schedule/types.ts';
 
-	let { store }: { store: ScheduleStore } = $props();
+	interface Props {
+		store: ScheduleStore;
+		/** Notes where the classes are, and returns what lets them move from there */
+		hold: () => () => void;
+	}
+	let { store, hold }: Props = $props();
 	const uid = $props.id();
 
 	/** Far more than any schedule. Past this, it is some other page. */
@@ -71,6 +76,7 @@
 		dialog?.close();
 		const space = how === 'add' ? LIMITS.meetings - store.meetings.length : LIMITS.meetings;
 		const { meetings, leftovers } = read(space);
+		const slide = hold();
 		if (how === 'add') store.append(meetings, leftovers);
 		else store.replaceAll(meetings, leftovers);
 
@@ -85,6 +91,7 @@
 		opened = false;
 		flushSync();
 		status?.focus({ preventScroll: true });
+		slide();
 	}
 
 	function show() {
@@ -97,7 +104,7 @@
 
 <div class="paste">
 	{#if open}
-		<div class="box">
+		<div class="box arrive">
 			<label for="{uid}-text">Paste your schedule</label>
 			<p id="{uid}-help">
 				Copy the class list from your school’s site, then paste it here. It is read on this device,

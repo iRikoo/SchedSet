@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { flushSync, onMount } from 'svelte';
+	import { holdHeights, holdPlaces } from '#lib/motion.ts';
+	import { STYLES } from '#lib/render/styles.ts';
+	import { subjectKey } from '#lib/schedule/keys.ts';
 	import { LIMITS } from '#lib/schedule/schema.ts';
 	import type {
 		Field,
@@ -29,6 +32,11 @@
 	onMount(watchPress);
 
 	const full = $derived(store.meetings.length >= LIMITS.meetings);
+
+	function edgeOf(meeting: Meeting): string | undefined {
+		const slot = store.colors[subjectKey(meeting.code)];
+		return slot === undefined ? undefined : STYLES[store.style].slots[slot]?.edge;
+	}
 
 	function fieldsOf(issue: Issue, meeting: Meeting): Field[] {
 		switch (issue.kind) {
@@ -127,6 +135,7 @@
 	}
 
 	function add() {
+		const slide = holdPlaces(list);
 		const id = store.add();
 		if (!id) return;
 		openId = freshId = id;
@@ -135,11 +144,15 @@
 		const summaries = list?.querySelectorAll<HTMLElement>('[data-summary]') ?? [];
 		const summary = [...summaries].find((el) => el.dataset.summary === id);
 		summary?.parentElement?.querySelector<HTMLInputElement>('input[data-key="code"]')?.focus();
+		slide();
 	}
 
 	function toggle(id: string) {
+		const resize = holdHeights(list);
 		openId = openId === id ? null : id;
 		freshId = null;
+		flushSync();
+		resize();
 	}
 
 	function change(id: string, update: Partial<Omit<Meeting, 'id' | 'flags'>>) {
@@ -167,8 +180,10 @@
 	}
 
 	function checkEach({ kind, classes }: DoubtGroup) {
+		const resize = holdHeights(list);
 		alone = new Set([...alone, ...classes.map((m) => doubtKey(m, kind))]);
 		openCard(classes[0]!.id);
+		resize();
 	}
 
 	function openCard(id: string) {
@@ -179,14 +194,18 @@
 	}
 
 	function addUnread(line: UnreadLine) {
+		const slide = holdPlaces(list);
 		const id = store.addUnread(line);
-		if (id) openCard(id);
+		if (!id) return;
+		openCard(id);
+		slide();
 	}
 
 	function remove(id: string) {
 		const index = store.meetings.findIndex((m) => m.id === id);
 		if (index < 0) return;
 		const name = store.meetings[index]!.code || 'Class';
+		const slide = holdPlaces(list);
 		store.remove(id);
 		openId = freshId = null;
 		deleted = { id, text: `${name} deleted`, after: store.meetings };
@@ -194,22 +213,27 @@
 		timer = setTimeout(() => (deleted = null), 8000);
 		flushSync();
 		focusCard(store.meetings[index]?.id);
+		slide();
 	}
 
 	function restore() {
+		const slide = holdPlaces(list);
 		const id = deleted?.id;
 		deleted = null;
 		store.undo();
 		flushSync();
 		focusCard(id);
+		slide();
 	}
 
 	function undo() {
+		const slide = holdPlaces(list);
 		deleted = null;
 		store.undo();
 		flushSync();
 		// A button that switches itself off drops the keyboard focus
 		if (!store.canUndo) addButton?.focus({ preventScroll: true });
+		slide();
 	}
 
 	function clear() {
@@ -223,18 +247,19 @@
 </script>
 
 <div class="editor" bind:this={list}>
-	<PasteBox {store} />
+	<PasteBox {store} hold={() => holdPlaces(list)} />
 	<UnreadLines {store} {full} onadd={addUnread} />
 	<Doubts {groups} onyes={answerAll} oneach={checkEach} />
 
 	{#if store.meetings.length === 0}
 		<p class="or">Or add your classes yourself. Each one takes a code, days and times.</p>
 	{:else}
-		<ul>
+		<ul class="classes">
 			{#each store.meetings as meeting (meeting.id)}
 				<li>
 					<ClassCard
 						{meeting}
+						edge={edgeOf(meeting)}
 						warnings={warnings.get(meeting.id) ?? []}
 						open={openId === meeting.id}
 						fresh={freshId === meeting.id}
@@ -342,6 +367,8 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
+		/* Cards keep their height while the list itself is shrinking */
+		align-content: start;
 		margin: 0;
 		padding: 0;
 		list-style: none;

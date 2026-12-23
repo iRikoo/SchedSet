@@ -71,10 +71,17 @@
 
 	<div class="work">
 		<section aria-labelledby="classes">
-			<h2 id="classes">Your classes</h2>
+			<div class="heading">
+				<h2 id="classes">Your classes</h2>
+				{#if store?.meetings.length}
+					<p>{store.meetings.length === 1 ? '1 class' : `${store.meetings.length} classes`}</p>
+				{/if}
+			</div>
 			{#if tool}
 				<ClassList store={tool.store} />
 				<ConfirmStep store={tool.store} ongotosave={goToSave} />
+			{:else}
+				<div class="ghost list"></div>
 			{/if}
 		</section>
 		<section
@@ -84,7 +91,11 @@
 			style:top="{previewTop}px"
 		>
 			<h2 id="preview">Preview</h2>
-			{#if tool}<Preview store={tool.store} options={tool.options} />{/if}
+			{#if tool}
+				<Preview store={tool.store} options={tool.options} />
+			{:else}
+				<div class="ghost picture"></div>
+			{/if}
 		</section>
 		<section aria-labelledby="save">
 			<h2 id="save" tabindex="-1" bind:this={saveHeading}>Save</h2>
@@ -103,12 +114,12 @@
 	}
 
 	.hero {
-		padding-block: clamp(48px, 9vw, 96px) clamp(32px, 5vw, 56px);
+		padding-block: clamp(32px, 5vw, 56px) clamp(28px, 4vw, 44px);
 		text-align: center;
 	}
 
 	h1 {
-		font-size: clamp(2.25rem, 6vw, 3.75rem);
+		font-size: clamp(2.125rem, 5vw, 3.25rem);
 		font-weight: 700;
 		line-height: 1.05;
 	}
@@ -119,7 +130,7 @@
 	}
 
 	.hero p {
-		margin-top: 20px;
+		margin-top: 14px;
 		color: var(--text-muted);
 		font-size: clamp(1.0625rem, 2.2vw, 1.25rem);
 		text-wrap: balance;
@@ -142,6 +153,60 @@
 	h2 {
 		margin-bottom: 20px;
 		font-size: 1.5rem;
+	}
+
+	.heading {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.heading p {
+		color: var(--text-muted);
+		font-size: 0.9375rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Holds the place until the saved schedule has been read */
+	.ghost {
+		border-radius: var(--radius-box);
+		background: var(--bg-elevated);
+	}
+
+	.list {
+		height: 320px;
+	}
+
+	.picture {
+		height: 560px;
+	}
+
+	/* The page arrives from top to bottom */
+	@media (prefers-reduced-motion: no-preference) {
+		.hero,
+		.work section {
+			animation: rise 320ms ease-out backwards;
+		}
+
+		.work section:nth-child(1) {
+			animation-delay: 50ms;
+		}
+
+		.work section:nth-child(2) {
+			animation-delay: 100ms;
+		}
+
+		.work section:nth-child(3) {
+			animation-delay: 150ms;
+		}
+	}
+
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(16px);
+		}
 	}
 
 	/* Side by side on a computer, with the preview in view while typing */

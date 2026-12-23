@@ -161,9 +161,15 @@
 {/if}
 
 <style>
+	/* Two short choices share a row where they fit */
 	.controls {
-		display: grid;
-		gap: 16px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 16px 12px;
+	}
+
+	.title {
+		flex: 1 0 100%;
 	}
 
 	.title span {
@@ -199,7 +205,7 @@
 	.stage {
 		display: grid;
 		place-items: center;
-		margin-top: 24px;
+		margin-top: 32px;
 	}
 
 	.frame {
@@ -213,8 +219,12 @@
 	}
 
 	.phone {
-		max-width: 320px;
-		border-radius: 36px;
+		max-width: 304px;
+		border-radius: 34px;
+		box-shadow:
+			0 0 0 7px var(--bezel),
+			0 0 0 8px var(--line),
+			var(--shadow-card);
 	}
 
 	.a4 {
@@ -238,8 +248,57 @@
 		opacity: 0.35;
 	}
 
+	/* Two names for one movement, so that switching between the sizes plays it again */
+	@media (prefers-reduced-motion: no-preference) {
+		.phone {
+			animation: settle-phone 260ms ease-out;
+		}
+
+		.a4 {
+			animation: settle-a4 260ms ease-out;
+		}
+
+		.clock {
+			transition: color 250ms ease-out;
+		}
+
+		.frame :global(svg :is(rect, text, g)) {
+			transition:
+				fill 250ms ease-out,
+				stroke 250ms ease-out;
+		}
+
+		/* The blocks. Styled from here because the drawing itself is also saved as a file. */
+		.frame :global(svg g > g:not([stroke])) {
+			animation: pop 260ms ease-out;
+			transform-box: fill-box;
+			transform-origin: center;
+		}
+	}
+
+	@keyframes settle-phone {
+		from {
+			opacity: 0;
+			transform: scale(0.97);
+		}
+	}
+
+	@keyframes settle-a4 {
+		from {
+			opacity: 0;
+			transform: scale(0.97);
+		}
+	}
+
+	@keyframes pop {
+		from {
+			opacity: 0;
+			transform: scale(0.85);
+		}
+	}
+
 	.hint {
-		margin-top: 12px;
+		margin-top: 20px;
 		color: var(--text-muted);
 		font-size: 0.875rem;
 		text-align: center;

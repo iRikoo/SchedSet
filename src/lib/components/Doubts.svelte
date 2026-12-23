@@ -22,7 +22,7 @@
 </script>
 
 {#each groups as group (group.id)}
-	<section aria-labelledby="ask-{group.id}">
+	<section class="arrive" aria-labelledby="ask-{group.id}">
 		<h3 id="ask-{group.id}">
 			<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
 				<path

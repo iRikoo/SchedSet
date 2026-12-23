@@ -26,6 +26,8 @@
 
 	interface Props {
 		meeting: Meeting;
+		/** The color of its blocks in the picture, once it has a code */
+		edge?: string;
 		warnings: Warning[];
 		open: boolean;
 		/** Just added and still open */
@@ -36,7 +38,8 @@
 		/** The doubt was looked at, and the value is right */
 		onkeep: (flag: ReadFlag) => void;
 	}
-	let { meeting, warnings, open, fresh, ontoggle, ondelete, onchange, onkeep }: Props = $props();
+	let { meeting, edge, warnings, open, fresh, ontoggle, ondelete, onchange, onkeep }: Props =
+		$props();
 	const uid = $props.id();
 
 	let card: HTMLElement | undefined = $state();
@@ -62,6 +65,11 @@
 	const backwards = $derived(
 		meeting.start !== null && meeting.end !== null && meeting.end <= meeting.start
 	);
+	const types = [
+		['', 'Not set'],
+		['lec', 'Lecture'],
+		['lab', 'Lab']
+	] as const;
 	const typeName = $derived(meeting.type && { lec: 'Lecture', lab: 'Lab' }[meeting.type]);
 
 	/** Another reading was picked, so the button that was pressed is about to go */
@@ -205,7 +213,7 @@
 	</div>
 {/snippet}
 
-<article class={{ open }} bind:this={card}>
+<article class={{ open }} style:--edge={edge} bind:this={card}>
 	<button
 		type="button"
 		class="summary"
@@ -258,8 +266,13 @@
 
 			<fieldset aria-describedby={describedby('type')}>
 				<legend>Type</legend>
-				<div class="segments">
-					{#each [['', 'Not set'], ['lec', 'Lecture'], ['lab', 'Lab']] as [value, label] (value)}
+				<div
+					class="segments"
+					style:--n={types.length}
+					style:--i={types.findIndex(([value]) => value === (meeting.type ?? ''))}
+				>
+					<div class="slide-thumb" aria-hidden="true"></div>
+					{#each types as [value, label] (value)}
 						<label>
 							<input
 								type="radio"
@@ -335,13 +348,14 @@
 	}
 
 	.summary {
+		position: relative;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
 		width: 100%;
 		min-height: 60px;
-		padding: 14px 16px;
+		padding: 14px 16px 14px 28px;
 		border: 0;
 		border-radius: var(--radius-box);
 		background: none;
@@ -350,6 +364,22 @@
 		cursor: pointer;
 		/* Keeps a focused card clear of the sticky top bar */
 		scroll-margin-top: 90px;
+	}
+
+	/* Ties the card to its blocks in the picture */
+	.summary::before {
+		position: absolute;
+		inset: 14px auto 14px 12px;
+		width: 4px;
+		border-radius: 2px;
+		background: var(--edge, var(--line));
+		content: '';
+		transition: background-color 250ms ease-out;
+	}
+
+	.summary:hover .chevron,
+	.summary:hover .done {
+		color: var(--text);
 	}
 
 	.lines {
@@ -396,6 +426,7 @@
 	.chevron {
 		flex: none;
 		color: var(--text-muted);
+		transition: color 150ms ease-out;
 	}
 
 	.done {
@@ -408,7 +439,7 @@
 	.closed-warnings {
 		display: grid;
 		gap: 4px;
-		padding: 0 16px 14px;
+		padding: 0 16px 14px 28px;
 	}
 
 	.warning {
@@ -479,6 +510,7 @@
 	}
 
 	.segments {
+		position: relative;
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
 		padding: 2px;
@@ -514,11 +546,10 @@
 		font-size: 0.875rem;
 		font-weight: 500;
 		pointer-events: none;
+		transition: color 200ms ease-out;
 	}
 
 	.segments input:checked + span {
-		background: var(--bg-raised);
-		box-shadow: var(--shadow-raised);
 		color: var(--text);
 		font-weight: 600;
 	}
@@ -563,6 +594,12 @@
 	@media (prefers-reduced-motion: reduce) {
 		.body {
 			animation: none;
+		}
+
+		.summary::before,
+		.chevron,
+		.segments span {
+			transition: none;
 		}
 	}
 

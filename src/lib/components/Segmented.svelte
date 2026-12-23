@@ -7,11 +7,14 @@
 		onpick: (value: T) => void;
 	}
 	let { legend, name, options, value, onpick }: Props = $props();
+
+	const picked = $derived(options.findIndex((option) => option.value === value));
 </script>
 
-<fieldset>
+<fieldset style:--n={options.length} style:--i={picked}>
 	<legend>{legend}</legend>
 	<div class="track">
+		{#if picked >= 0}<div class="slide-thumb" aria-hidden="true"></div>{/if}
 		{#each options as option (option.value)}
 			<label>
 				<input
@@ -28,7 +31,9 @@
 </fieldset>
 
 <style>
+	/* Room by number of options, so two short ones can share a row */
 	fieldset {
+		flex: var(--n) 1 calc(var(--n) * 72px);
 		min-width: 0;
 	}
 
@@ -39,7 +44,9 @@
 	}
 
 	.track {
-		display: flex;
+		position: relative;
+		display: grid;
+		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 		padding: 2px;
 		border-radius: 999px;
 		background: var(--bg-elevated);
@@ -47,7 +54,6 @@
 
 	label {
 		position: relative;
-		flex: 1;
 		cursor: pointer;
 	}
 
@@ -64,11 +70,13 @@
 		display: grid;
 		place-items: center;
 		min-height: 44px;
-		padding-inline: 12px;
+		padding-inline: 4px;
 		border-radius: 999px;
 		color: var(--text-muted);
 		font-size: 0.9375rem;
 		font-weight: 500;
+		text-align: center;
+		transition: color 200ms ease-out;
 	}
 
 	input:hover + span {
@@ -76,14 +84,18 @@
 	}
 
 	input:checked + span {
-		background: var(--bg-raised);
-		box-shadow: var(--shadow-raised);
 		color: var(--text);
 	}
 
 	input:focus-visible + span {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		span {
+			transition: none;
+		}
 	}
 
 	/* Windows high contrast removes backgrounds, so outline the selection instead. */
