@@ -1,0 +1,43 @@
+{
+	"name": "schedule-cleaner",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": "26.x"
+	},
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"prepare": "svelte-kit sync || echo ''",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"format": "prettier --write src e2e static README.md *.ts *.json",
+		"lint": "prettier --check src e2e static README.md *.ts *.json",
+		"test": "vitest run",
+		"test:e2e": "playwright test"
+	},
+	"devDependencies": {
+		"@fontsource-variable/archivo-narrow": "5.3.1",
+		"@playwright/test": "1.66.1",
+		"@sveltejs/adapter-static": "4.0.1",
+		"@sveltejs/kit": "3.7.0",
+		"@sveltejs/vite-plugin-svelte": "7.4.0",
+		"@tailwindcss/vite": "4.3.5",
+		"daisyui": "5.8.3",
+		"prettier": "3.10.3",
+		"prettier-plugin-svelte": "4.2.0",
+		"svelte": "5.63.0",
+		"svelte-check": "4.8.2",
+		"tailwindcss": "4.3.5",
+		"typescript": "6.0.3",
+		"vite": "8.4.5",
+		"vitest": "5.1.2"
+	},
+	"dependencies": {
+		"zod": "4.6.7"
+	}
+}

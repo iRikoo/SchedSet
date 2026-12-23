@@ -1,0 +1,154 @@
+@import 'tailwindcss';
+
+@plugin 'daisyui' {
+	themes: false;
+	/* d-btn, d-input and so on. Without this, daisyUI also styles our own classes, like .toggle */
+	prefix: 'd-';
+}
+
+/* The same colors as DirectKit, under daisyUI's names. static/theme.js picks the theme. */
+@plugin 'daisyui/theme' {
+	name: 'light';
+	default: true;
+	color-scheme: light;
+	--color-base-100: #ffffff;
+	--color-base-200: #f5f5f7;
+	--color-base-300: #d2d2d7;
+	--color-base-content: #1d1d1f;
+	--color-primary: #0071e3;
+	--color-primary-content: #ffffff;
+	--color-secondary: #6e6e73;
+	--color-secondary-content: #ffffff;
+	--color-accent: #0071e3;
+	--color-accent-content: #ffffff;
+	--color-neutral: #1d1d1f;
+	--color-neutral-content: #f5f5f7;
+	--color-info: #0071e3;
+	--color-info-content: #ffffff;
+	--color-success: #1d6b3a;
+	--color-success-content: #ffffff;
+	--color-warning: #ff9f0a;
+	--color-warning-content: #1d1d1f;
+	--color-error: #c9190b;
+	--color-error-content: #ffffff;
+	--radius-selector: 999px;
+	--radius-field: 999px;
+	--radius-box: 20px;
+	/* Buttons and inputs 44px tall. The -sm and -xs sizes are too small to tap. */
+	--size-field: 0.275rem;
+	--border: 1px;
+	--depth: 0;
+	--noise: 0;
+}
+
+@plugin 'daisyui/theme' {
+	name: 'dark';
+	color-scheme: dark;
+	--color-base-100: #000000;
+	--color-base-200: #1c1c1e;
+	--color-base-300: #38383a;
+	--color-base-content: #f5f5f7;
+	--color-primary: #2997ff;
+	--color-primary-content: #000000;
+	--color-secondary: #a1a1a6;
+	--color-secondary-content: #000000;
+	--color-accent: #2997ff;
+	--color-accent-content: #000000;
+	--color-neutral: #f5f5f7;
+	--color-neutral-content: #1d1d1f;
+	--color-info: #2997ff;
+	--color-info-content: #000000;
+	--color-success: #34c759;
+	--color-success-content: #000000;
+	--color-warning: #ff9f0a;
+	--color-warning-content: #000000;
+	--color-error: #ff6961;
+	--color-error-content: #000000;
+	--radius-selector: 999px;
+	--radius-field: 999px;
+	--radius-box: 20px;
+	/* Buttons and inputs 44px tall. The -sm and -xs sizes are too small to tap. */
+	--size-field: 0.275rem;
+	--border: 1px;
+	--depth: 0;
+	--noise: 0;
+}
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* DirectKit's own names, for the parts daisyUI has no slot for. Components never hardcode colors. */
+:root {
+	--bg: var(--color-base-100);
+	--bg-elevated: var(--color-base-200);
+	--text: var(--color-base-content);
+	--text-muted: var(--color-secondary);
+	/* daisyUI already uses --border for a width */
+	--line: var(--color-base-300);
+
+	--bg-raised: var(--bg);
+	--shadow-raised: 0 1px 3px rgb(0 0 0 / 0.12);
+	--bg-glass: rgb(255 255 255 / 0.72);
+	--card-bg: var(--bg);
+	--card-border: transparent;
+	--shadow-card: 0 2px 8px rgb(0 0 0 / 0.04), 0 8px 28px rgb(0 0 0 / 0.08);
+
+	/* For doubt text and icons. daisyUI's warning color is too pale to read on white. */
+	--warning-text: #8a5000;
+
+	/* Smaller input text makes iPhones zoom in */
+	--font-size-min: 1rem;
+
+	--content-width: 1080px;
+	--gutter: 24px;
+}
+
+[data-theme='dark'] {
+	--bg-raised: var(--line);
+	--shadow-raised: none;
+	--bg-glass: rgb(0 0 0 / 0.72);
+	--card-bg: var(--bg-elevated);
+	--card-border: var(--line);
+	--shadow-card: none;
+	--warning-text: #ff9f0a;
+}
+
+@theme {
+	--font-sans:
+		-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial,
+		sans-serif;
+}
+
+@layer base {
+	html {
+		-webkit-text-size-adjust: 100%;
+		text-size-adjust: 100%;
+	}
+
+	body {
+		min-height: 100svh;
+		background: var(--bg);
+		color: var(--text);
+		font-size: 1.0625rem;
+		line-height: 1.5;
+		-webkit-font-smoothing: antialiased;
+	}
+
+	h1,
+	h2,
+	h3 {
+		font-weight: 600;
+		letter-spacing: -0.02em;
+		line-height: 1.1;
+		text-wrap: balance;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 3px;
+	}
+}
+
+/* Pill-shaped ends would cut into several lines of text */
+.d-textarea {
+	border-radius: var(--radius-box);
+}

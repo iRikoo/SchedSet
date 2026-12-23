@@ -1,0 +1,19 @@
+{
+	"$schema": "https://openapi.vercel.sh/vercel.json",
+	"framework": null,
+	"outputDirectory": "build",
+	"headers": [
+		{
+			"source": "/_app/immutable/(.*)",
+			"headers": [{ "key": "cache-control", "value": "public, immutable, max-age=31536000" }]
+		},
+		{
+			"source": "/(.*)",
+			"headers": [
+				{ "key": "content-security-policy", "value": "frame-ancestors 'none'" },
+				{ "key": "referrer-policy", "value": "no-referrer" },
+				{ "key": "x-content-type-options", "value": "nosniff" }
+			]
+		}
+	]
+}

@@ -1,0 +1,20 @@
+node_modules
+
+# Output
+/.svelte-kit
+/build
+/test-results
+/playwright-report
+.vercel
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Vite
+vite.config.ts.timestamp-*
