@@ -13,7 +13,7 @@ By [Raiven Ramos](https://github.com/iRikoo). Part of [DirectKit](https://direct
 
 ## Privacy
 
-There is no account and no server that receives your classes. They are saved in your own browser. A photo is read on your device and is not kept. A section link holds the classes in the link itself, after the `#`, which browsers don't send to the website. Anyone who has the link can read them.
+There is no account and no server that receives your classes. They are saved in your own browser. A photo is read on your device and is not kept. The link for classmates holds the classes in the link itself, after the `#`, which browsers don't send to the website. Anyone who has the link can read them.
 
 ## Run it
 

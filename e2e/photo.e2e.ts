@@ -27,7 +27,7 @@ const table = `<table style="border-collapse:collapse">${ROWS.map(
 	(row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`
 ).join('')}</table>`;
 
-const pick = (page: Page) => page.getByLabel('Use a photo');
+const pick = (page: Page) => page.getByLabel('Upload a photo');
 const read = (page: Page) => page.getByRole('button', { name: 'Read photo' });
 const saved = (page: Page) =>
 	page.evaluate(() => localStorage.getItem('schedule.v1') ?? '{"meetings":[]}');

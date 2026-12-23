@@ -1,7 +1,7 @@
 import { subjectKey } from '../schedule/keys.ts';
 import { DAY_SHORT, formatTime } from '../schedule/format.ts';
 import type { Day, Meeting } from '../schedule/types.ts';
-import { boxLines, type Sizes } from './fit.ts';
+import { boxLines, padding, type Sizes } from './fit.ts';
 import { arrange } from './overlap.ts';
 import { ASCENT, DESCENT, ellipsize } from './text.ts';
 import type { Box, LayoutResult, Measure, Rect, Target, TextLine } from './types.ts';
@@ -11,9 +11,9 @@ const DESIGN = {
 	wallpaper: {
 		width: 1080,
 		margin: 30,
-		title: 56,
-		day: 34,
-		hour: 25,
+		title: 68,
+		day: 36,
+		hour: 24,
 		code: 50,
 		codeMin: 19,
 		detail: 30,
@@ -24,8 +24,8 @@ const DESIGN = {
 	a4: {
 		width: 3508,
 		margin: 120,
-		title: 92,
-		day: 54,
+		title: 120,
+		day: 60,
 		hour: 38,
 		code: 74,
 		codeMin: 30,
@@ -58,7 +58,7 @@ function sizesFor(width: number, design: Design, unit: number): Sizes {
 	// Padding inside a box grows with the text, which is larger on paper
 	const pad = unit * (design.detail / DESIGN.wallpaper.detail);
 	// The room left for text in a box this wide
-	const inner = width - 30 * pad;
+	const inner = width - 20 * pad;
 	return {
 		unit: pad,
 		code: clamp(inner / 3.3, design.codeMin * unit, design.code * unit),
@@ -190,16 +190,19 @@ export function layout(
 	const perMinute = grid.height / ((to - from) * 60);
 	const column = grid.width / shownDays.length;
 
+	const gap = design.gap * unit;
+	const sizes = sizesFor(column - gap, design, unit);
+	const indent = padding({ width: column - gap, height: grid.height }, sizes.unit).left;
 	const days = shownDays.map((day, i) => ({
 		day,
 		rect: { x: grid.x + i * column, y: grid.y, width: column, height: grid.height },
 		label: {
 			text: DAY_SHORT[day],
-			x: grid.x + (i + 0.5) * column,
+			x: grid.x + i * column + gap / 2 + indent,
 			y: gridTop - daySize * 0.6,
 			size: daySize,
 			weight: 700 as const,
-			anchor: 'middle' as const
+			anchor: 'start' as const
 		}
 	}));
 
@@ -218,8 +221,6 @@ export function layout(
 		};
 	});
 
-	const gap = design.gap * unit;
-	const sizes = sizesFor(column - gap, design, unit);
 	const boxes: Box[] = days.flatMap(({ day, rect }) =>
 		arrange(classes.filter((m) => m.days.includes(day))).map((m): Box => {
 			const lane = (rect.width - gap) / m.lanes;

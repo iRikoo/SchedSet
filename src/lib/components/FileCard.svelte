@@ -15,13 +15,15 @@
 		os: Place['os'];
 		/** Not confirmed yet */
 		locked: boolean;
+		/** The one of the files that the preview shows */
+		primary: boolean;
 		/** The id of the text that says why it is locked */
 		why: string;
 		/** null: nobody has asked for this file yet */
 		progress: Progress | null;
 		onmake: () => void;
 	}
-	let { title, detail, makeLabel, os, locked, why, progress, onmake }: Props = $props();
+	let { title, detail, makeLabel, os, locked, primary, why, progress, onmake }: Props = $props();
 
 	const ready = $derived(progress?.state === 'ready' ? progress : null);
 	const sharable = $derived(!!ready && canShareFile(ready.file));
@@ -76,7 +78,7 @@
 		<!-- One button for the whole way, so the keyboard focus stays on it while the file is made -->
 		<button
 			type="button"
-			class="d-btn d-btn-primary"
+			class={['d-btn', primary && 'd-btn-primary']}
 			disabled={locked}
 			aria-disabled={progress?.state === 'making'}
 			aria-describedby={locked ? why : undefined}

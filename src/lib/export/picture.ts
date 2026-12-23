@@ -1,4 +1,4 @@
-import fontUrl from '@fontsource-variable/archivo-narrow/files/archivo-narrow-latin-wght-normal.woff2?url';
+import fontUrl from '@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2?url';
 import { flushSync, mount, unmount } from 'svelte';
 import { FONT_FAMILY } from '#lib/render/measure.ts';
 import ScheduleSvg from '#lib/render/ScheduleSvg.svelte';
@@ -31,7 +31,7 @@ export function loadFont(): Promise<string> {
 		const response = await fetch(fontUrl);
 		if (!response.ok) throw new Error(`The font did not load (${response.status})`);
 		const bytes = await response.arrayBuffer();
-		const face = new FontFace(FONT_FAMILY, bytes, { weight: '400 700' });
+		const face = new FontFace(FONT_FAMILY, bytes, { weight: '400 900' });
 		document.fonts.add(await face.load());
 		const binary = Array.from(new Uint8Array(bytes), (byte) => String.fromCharCode(byte)).join('');
 		return `data:font/woff2;base64,${btoa(binary)}`;
@@ -51,7 +51,7 @@ function svgFile(layout: LayoutResult, colors: StyleColors, fontData: string): s
 	svg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height + STRIP}`);
 
 	const style = document.createElementNS(SVG, 'style');
-	style.textContent = `@font-face{font-family:'${FONT_FAMILY}';font-weight:400 700;src:url(${fontData}) format('woff2')}`;
+	style.textContent = `@font-face{font-family:'${FONT_FAMILY}';font-weight:400 900;src:url(${fontData}) format('woff2')}`;
 	svg.prepend(style);
 	PROBE_WEIGHTS.forEach((weight, i) => {
 		const text = document.createElementNS(SVG, 'text');

@@ -11,15 +11,16 @@
 		store: ScheduleStore;
 		/** Notes where the classes are, and returns what lets them move from there */
 		hold: () => () => void;
+		/** Opened to add more to a list that already has classes */
+		opened?: boolean;
 	}
-	let { store, hold }: Props = $props();
+	let { store, hold, opened = $bindable(false) }: Props = $props();
 	const uid = $props.id();
 
 	/** Far more than any schedule. Past this, it is some other page. */
 	const MOST = 100_000;
 
 	const empty = $derived(store.meetings.length === 0);
-	let opened = $state(false);
 	const open = $derived(empty || opened);
 
 	let value = $state('');
@@ -173,9 +174,9 @@
 				placeholder="IT 301  Networking  TTh  1:00-2:30 PM  R204"></textarea>
 			<p class="problem" id="{uid}-problem" role="alert">{problem}</p>
 			<div class="actions">
-				<button type="button" class="d-btn d-btn-primary" onclick={start}>Read it</button>
+				<button type="button" class="d-btn d-btn-primary" onclick={start}> Find my classes </button>
 				<label class="d-btn">
-					Use a photo
+					Upload a photo
 					<input type="file" accept="image/*" class="sr-only" onchange={pick} />
 				</label>
 				{#if !empty}
@@ -186,7 +187,7 @@
 			</div>
 		</div>
 	{:else}
-		<button type="button" class="d-btn" onclick={show}>Paste or use a photo</button>
+		<button type="button" class="d-btn" onclick={show}>Add from text or photo</button>
 	{/if}
 	<p class="message" role="status" tabindex="-1" bind:this={status}>{message}</p>
 	{#if picture && !open}

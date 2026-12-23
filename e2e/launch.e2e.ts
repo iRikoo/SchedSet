@@ -40,5 +40,5 @@ test('the not found page has its styles at any depth, and leads back', async ({
 	expect(failed).toEqual([]);
 	await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
 	await back.click();
-	await expect(page.getByRole('heading', { name: 'Your classes' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Add your classes' })).toBeVisible();
 });

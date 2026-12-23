@@ -23,7 +23,7 @@
 
 {#each groups as group (group.id)}
 	<section class="arrive" aria-labelledby="ask-{group.id}">
-		<h3 id="ask-{group.id}">
+		<h3 id="ask-{group.id}" tabindex="-1">
 			<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
 				<path
 					d="M8 1.8 15 14H1Z M8 6.2v3.6 M8 11.7v.1"
@@ -42,10 +42,9 @@
 			{/each}
 		</ul>
 		<div class="actions">
-			<button type="button" class="d-btn d-btn-primary" onclick={() => onyes(group)}>
-				{group.yes}
-			</button>
-			<button type="button" class="d-btn" onclick={() => oneach(group)}>Check each</button>
+			<!-- Neither stands out, because yes is only right after a look at the list -->
+			<button type="button" class="d-btn" onclick={() => onyes(group)}>{group.yes}</button>
+			<button type="button" class="d-btn" onclick={() => oneach(group)}>Check one by one</button>
 		</div>
 	</section>
 {/each}
@@ -64,6 +63,9 @@
 		letter-spacing: 0;
 		line-height: 1.4;
 		text-wrap: wrap;
+		border-radius: 4px;
+		/* The heading of the step stays in view above it */
+		scroll-margin-top: 160px;
 	}
 
 	h3 svg {

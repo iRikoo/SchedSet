@@ -317,6 +317,24 @@ describe('layout', () => {
 		expect(result.noSetTime!.boxes[0]!.y).toBeGreaterThan(result.grid.y + result.grid.height);
 	});
 
+	it('starts each day right above the text of its classes', () => {
+		for (const target of [android, targets.a4!]) {
+			const { days, boxes } = draw(
+				[make('IT 1', [0], 480, 600), make('IT 2', [4], 480, 600)],
+				target
+			);
+			expect(boxes[0]!.lines[0]!.x).toBeCloseTo(days[0]!.label.x, 5);
+			expect(boxes[1]!.lines[0]!.x).toBeCloseTo(days[4]!.label.x, 5);
+		}
+	});
+
+	it('leaves out a subject name when a word before the last line would be cut', () => {
+		const long = make('IT 1', [0], 420, 1080, { name: 'Electroencephalographically Applied' });
+		const list = [long, make('B', [6], 420, 1080)];
+		const texts = draw(list, android).boxes[0]!.lines.map((l) => l.text);
+		expect(texts.join(' ')).not.toContain('Electro');
+	});
+
 	it('adds a title only when there is one, and cuts one that is too wide', () => {
 		expect(draw([], android).title).toBeNull();
 		expect(draw([], android, '1st Sem').title!.text).toBe('1st Sem');

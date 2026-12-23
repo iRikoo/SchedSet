@@ -5,8 +5,10 @@
 		store: ScheduleStore;
 		full: boolean;
 		onadd: (line: UnreadLine) => void;
+		/** null for every line whose text is gone */
+		ondismiss: (line: UnreadLine | null) => void;
 	}
-	let { store, full, onadd }: Props = $props();
+	let { store, full, onadd, ondismiss }: Props = $props();
 
 	const reasons: Record<UnreadLine['reason'], string> = {
 		'time-no-code': 'No subject code found',
@@ -22,7 +24,7 @@
 
 {#if store.unreadCount > 0}
 	<section class="arrive" aria-labelledby="unread">
-		<h3 id="unread">
+		<h3 id="unread" tabindex="-1">
 			{count(store.unreadCount)}
 			{store.unreadCount === 1 ? 'was not read' : 'were not read'}
 		</h3>
@@ -46,7 +48,7 @@
 								type="button"
 								class="d-btn d-btn-ghost"
 								aria-describedby="unread-{i}"
-								onclick={() => store.dismissUnread(line)}
+								onclick={() => ondismiss(line)}
 							>
 								Not a class
 							</button>
@@ -61,7 +63,7 @@
 				pasted text is not kept. Paste your schedule again, or dismiss {old === 1 ? 'it' : 'them'} if
 				nothing is missing.
 			</p>
-			<button type="button" class="d-btn" onclick={() => store.dismissUnread(null)}>Dismiss</button>
+			<button type="button" class="d-btn" onclick={() => ondismiss(null)}>Dismiss</button>
 		{/if}
 	</section>
 {/if}
@@ -74,8 +76,11 @@
 	}
 
 	h3 {
+		border-radius: 4px;
 		font-size: 1rem;
 		letter-spacing: 0;
+		/* The heading of the step stays in view above it */
+		scroll-margin-top: 160px;
 	}
 
 	li {

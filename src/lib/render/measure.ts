@@ -1,7 +1,7 @@
 import './font.css';
 import type { Measure } from './types.ts';
 
-export const FONT_FAMILY = 'Archivo Narrow Variable';
+export const FONT_FAMILY = 'Gabarito Variable';
 
 const font = (size: number, weight: number) => `${weight} ${size}px '${FONT_FAMILY}', sans-serif`;
 

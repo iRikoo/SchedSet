@@ -71,7 +71,7 @@ test('a class can end at midnight', async ({ page }) => {
 test('a deleted class comes back with Undo', async ({ page }) => {
 	await page.goto('/');
 	await addClass(page, { code: 'IT 301', days: ['Monday'], start: '10:00', end: '11:00' });
-	await page.getByRole('button', { name: /^Delete/ }).click();
+	await page.getByRole('button', { name: 'Delete class' }).click();
 	await expect.poll(async () => (await saved(page)).length).toBe(0);
 	await page.getByRole('button', { name: /^Undo/ }).first().click();
 	await expect.poll(() => saved(page)).toMatchObject([{ code: 'IT 301', start: 600 }]);

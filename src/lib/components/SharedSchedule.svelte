@@ -29,7 +29,7 @@
 	};
 	type Kind = keyof typeof texts;
 	let shown = $state.raw<{ kind: Kind; ids: ReadonlySet<string> } | null>(null);
-	/** What is shown, until Undo, Clear or a paste makes it untrue */
+	/** What is shown, until Undo, deleting it all or a paste makes it untrue */
 	const notice = $derived.by((): Kind | null => {
 		if (!shown) return null;
 		const { kind, ids } = shown;

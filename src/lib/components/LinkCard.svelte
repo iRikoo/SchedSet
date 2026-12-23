@@ -40,7 +40,7 @@
 </script>
 
 <div class="card">
-	<h3>Section link</h3>
+	<h3>Link for classmates</h3>
 	<p class="detail" id="{uid}-who">
 		Classmates open it as their own copy. Anyone with the link can see your classes, rooms and
 		title.
@@ -48,15 +48,15 @@
 	<div class="actions">
 		<button
 			type="button"
-			class="d-btn d-btn-primary"
+			class="d-btn"
 			disabled={!link}
 			aria-describedby={tooLong ? `${uid}-message` : store.confirmed ? `${uid}-who` : why}
 			onclick={copy}
 		>
-			Copy section link
+			Copy link
 		</button>
 		{#if link && canShareLink()}
-			<button type="button" class="d-btn" aria-label="Share: Section link" onclick={share}>
+			<button type="button" class="d-btn" aria-label="Share: Link for classmates" onclick={share}>
 				Share
 			</button>
 		{/if}
@@ -74,7 +74,7 @@
 			type="text"
 			readonly
 			value={now.link}
-			aria-label="Section link"
+			aria-label="Link for classmates"
 			bind:this={box}
 			onfocus={(event) => event.currentTarget.select()}
 		/>

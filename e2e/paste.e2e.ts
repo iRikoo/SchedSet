@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { addClass, watchErrors } from './helpers.ts';
 
 const box = (page: Page) => page.getByLabel('Paste your schedule');
-const readIt = (page: Page) => page.getByRole('button', { name: 'Read it' });
-const confirm = (page: Page) => page.getByRole('button', { name: 'Confirm schedule' });
+const readIt = (page: Page) => page.getByRole('button', { name: 'Find my classes' });
+const confirm = (page: Page) => page.getByRole('button', { name: 'Confirm and continue' });
 const saved = (page: Page) =>
 	page.evaluate(() => JSON.parse(localStorage.getItem('schedule.v1') ?? '{"meetings":[]}'));
 
@@ -55,7 +55,7 @@ test('AM and PM are asked once for the mornings and once for the afternoons', as
 	await expect(morning).toHaveCount(0);
 
 	const later = page.getByRole('region', { name: /2 classes start in the afternoon/ });
-	await later.getByRole('button', { name: 'Check each' }).click();
+	await later.getByRole('button', { name: 'Check one by one' }).click();
 	await expect(later).toHaveCount(0);
 	const right = page.getByRole('button', { name: 'Looks right' });
 	await expect(right).toHaveCount(2);
@@ -108,7 +108,7 @@ test('the text of a paste is never saved, only how many lines were not read', as
 test('pasting again asks first, and Undo brings the old list back', async ({ page }) => {
 	await page.goto('/');
 	await addClass(page, { code: 'OLD 1', days: ['Monday'], start: '10:00', end: '11:00' });
-	await page.getByRole('button', { name: 'Paste or use a photo' }).click();
+	await page.getByRole('button', { name: 'Add from text or photo' }).click();
 	await expect(box(page)).toBeFocused();
 	await paste(page, 'NEW 1 MWF 7-8AM');
 	const dialog = page.getByRole('dialog', { name: 'You already have classes' });
@@ -118,7 +118,7 @@ test('pasting again asks first, and Undo brings the old list back', async ({ pag
 	await page.getByRole('button', { name: 'Undo', exact: true }).click();
 	expect(await codes()).toEqual(['OLD 1']);
 
-	await page.getByRole('button', { name: 'Paste or use a photo' }).click();
+	await page.getByRole('button', { name: 'Add from text or photo' }).click();
 	await paste(page, 'NEW 1 MWF 7-8AM');
 	await dialog.getByRole('button', { name: 'Add to list' }).click();
 	expect(await codes()).toEqual(['OLD 1', 'NEW 1']);
@@ -210,10 +210,35 @@ test('questions and unread lines fit a 320 px phone', async ({ page }) => {
 	const size = await page.evaluate(() => {
 		document
 			.querySelectorAll('button')
-			.forEach((b) => b.textContent?.includes('Paste or') && b.click());
+			.forEach((b) => b.textContent?.includes('Add from text') && b.click());
 		return new Promise<string>((done) =>
 			setTimeout(() => done(getComputedStyle(document.querySelector('textarea')!).fontSize), 100)
 		);
 	});
 	expect(parseFloat(size)).toBeGreaterThanOrEqual(16);
+});
+
+test('dismissing the last unread line leads on to confirming', async ({ page }) => {
+	await page.goto('/');
+	await paste(page, 'IT 1 MWF 7-8AM\nIT 8 Thesis\nIT 9 Practicum');
+	const list = page.getByRole('list', { name: 'What to fix' });
+	await expect(list.getByRole('listitem').first()).toContainText('2 lines were not read');
+	const dismiss = page.getByRole('button', { name: 'Not a class' });
+	await dismiss.first().click();
+	await expect(page.getByRole('heading', { name: '1 line was not read' })).toBeFocused();
+	await dismiss.click();
+	await expect(confirm(page)).toBeFocused();
+	await expect(confirm(page)).toBeInViewport();
+});
+
+test('on a phone, step 3 has a way on to saving', async ({ page }) => {
+	await page.goto('/');
+	const onward = page.getByRole('button', { name: 'Continue to save' });
+	await paste(page, 'IT 1 MWF 7-8AM');
+	await expect(onward).toHaveCount(0);
+	await confirm(page).click();
+	await onward.click();
+	await expect(page.getByRole('heading', { name: 'Save or share' })).toBeInViewport();
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await expect(onward).toBeHidden();
 });

@@ -1,9 +1,8 @@
 /* The Latin cut only: enough for class codes, names and ñ, and small enough to embed in a saved file */
 @font-face {
-	font-family: 'Archivo Narrow Variable';
+	font-family: 'Gabarito Variable';
 	font-style: normal;
 	font-display: swap;
-	font-weight: 400 700;
-	src: url('@fontsource-variable/archivo-narrow/files/archivo-narrow-latin-wght-normal.woff2')
-		format('woff2');
+	font-weight: 400 900;
+	src: url('@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2') format('woff2');
 }

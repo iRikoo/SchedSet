@@ -6,8 +6,8 @@ import { encodeShare } from '../src/lib/share/link.ts';
 import { addClass, watchErrors } from './helpers.ts';
 
 const one = { code: 'IT 301', days: ['Tuesday', 'Thursday'], start: '13:00', end: '14:30' };
-const confirm = (page: Page) => page.getByRole('button', { name: 'Confirm schedule' });
-const copy = (page: Page) => page.getByRole('button', { name: 'Copy section link' });
+const confirm = (page: Page) => page.getByRole('button', { name: 'Confirm and continue' });
+const copy = (page: Page) => page.getByRole('button', { name: 'Copy link' });
 const question = (page: Page) => page.getByRole('dialog', { name: 'Open the shared schedule?' });
 const codes = (page: Page) =>
 	page.evaluate((): string[] =>
@@ -66,7 +66,7 @@ test('the link is shown to copy by hand when copying is blocked', async ({ page 
 	await addClass(page, one);
 	await confirm(page).click();
 	await copy(page).click();
-	const box = page.getByRole('textbox', { name: 'Section link' });
+	const box = page.getByRole('textbox', { name: 'Link for classmates' });
 	await expect(box).toBeFocused();
 	await expect(box).toHaveValue(/#s=1\./);
 	const selected = await box.evaluate((el: HTMLInputElement) => [
@@ -149,7 +149,7 @@ test('a second link that comes while the question is open can still be opened', 
 	await question(page).getByRole('button', { name: 'Open shared schedule' }).click();
 	await expect(page.getByRole('button', { name: /^GE 99/ })).toBeVisible();
 	await page.getByRole('button', { name: 'OK' }).click();
-	await expect(page.getByRole('heading', { name: 'Your classes' })).toBeFocused();
+	await expect(page.getByRole('heading', { name: 'Check your classes' })).toBeFocused();
 });
 
 test('a second link keeps the own schedule, and warns when it would not', async ({ page }) => {

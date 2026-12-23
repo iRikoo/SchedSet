@@ -41,8 +41,8 @@
 			</p>
 		{:else if data}
 			<p class="steps">
-				{link ? 'If the button does nothing, confirm' : 'Or confirm'} your schedule, copy the section
-				link under Save, and paste it in {browser}.
+				{link ? 'If the button does nothing, confirm' : 'Or confirm'} your schedule, copy the link for
+				classmates in step 4, and paste it in {browser}.
 			</p>
 		{/if}
 	</aside>

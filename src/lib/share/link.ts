@@ -7,7 +7,7 @@ import { cleanText } from '../schedule/text.ts';
 import type { Day, Meeting, SavedState, ScheduleStore } from '../schedule/types.ts';
 
 /**
- * A section link carries the schedule after the #, which browsers never send to a server:
+ * The link for classmates carries the schedule after the #, which browsers never send to a server:
  *
  *     #s=1.<data>.<check>
  *

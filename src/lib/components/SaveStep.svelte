@@ -11,8 +11,10 @@
 		store: ScheduleStore;
 		options: PictureOptions;
 		place: Place;
+		/** More classes are being added, so saving is not the next thing to do */
+		adding: boolean;
 	}
-	let { store, options, place }: Props = $props();
+	let { store, options, place, adding }: Props = $props();
 	const uid = $props.id();
 
 	/** A file belongs to the job it was made for. Any change makes a new job, and drops the file. */
@@ -81,8 +83,8 @@
 {#if !store.confirmed}
 	<p class="why" id="{uid}-why">
 		{store.meetings.length
-			? 'Confirm your schedule first. The button is under your classes.'
-			: 'Add your classes and confirm them first.'}
+			? 'Confirm your classes in step 2 first.'
+			: 'Add your classes in step 1 first.'}
 	</p>
 {/if}
 
@@ -114,14 +116,15 @@
 		<div class="held">
 			<h3>A4 page to print</h3>
 			<p>
-				{place.app} can't save this one. Copy the section link and open it in your own browser to make
-				it there.
+				{place.app} can't save this one. Copy the link for classmates and open it in your own browser
+				to make it there.
 			</p>
 		</div>
 	{:else}
 		<FileCard
 			title="Phone wallpaper"
 			detail="PNG picture, {size}"
+			primary={!adding && options.paper === 'phone'}
 			makeLabel="Download"
 			os={place.os}
 			locked={!store.confirmed}
@@ -132,7 +135,8 @@
 		<FileCard
 			title="A4 page to print"
 			detail="PDF, one page on its side"
-			makeLabel="Make PDF"
+			primary={!adding && options.paper === 'a4'}
+			makeLabel="Create PDF"
 			os={place.os}
 			locked={!store.confirmed}
 			why="{uid}-why"

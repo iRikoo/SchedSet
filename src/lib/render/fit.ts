@@ -24,11 +24,13 @@ interface Row {
 const CODE_LEADING = 1.02;
 const DETAIL_LEADING = 1.15;
 
-function padding(rect: Rect, unit: number) {
-	const y = Math.min(7 * unit, rect.height * 0.07);
-	// Wide enough on the left for the colored edge, until the box is too narrow to spare it
-	if (rect.width >= 120 * unit) return { left: 22 * unit, right: 8 * unit, y };
-	if (rect.width >= 64 * unit) return { left: 12 * unit, right: 3 * unit, y };
+/** The space around the text of a box. The day above it starts at the same place. */
+export function padding(rect: Pick<Rect, 'width' | 'height'>, unit: number) {
+	const y = Math.min(12 * unit, rect.height * 0.08);
+	if (rect.width >= 240 * unit)
+		return { left: 20 * unit, right: 14 * unit, y: Math.min(16 * unit, y * 1.3) };
+	if (rect.width >= 120 * unit) return { left: 13 * unit, right: 7 * unit, y };
+	if (rect.width >= 64 * unit) return { left: 8 * unit, right: 3 * unit, y };
 	const side = rect.width * 0.06;
 	return { left: side, right: side, y };
 }
@@ -82,8 +84,8 @@ function codeLines(
 }
 
 /**
- * Ways to write the time, best first. One line is worth more than AM and PM, which the hours down
- * the side also show, because a second line often costs the room.
+ * Ways to write the time, best first. Large letters on one line are worth more than AM and PM, which
+ * the hours down the side also show. A second line often costs the room.
  */
 function timeForms(start: number, end: number, sizes: Sizes) {
 	const range = formatRange(start, end);
@@ -94,8 +96,8 @@ function timeForms(start: number, end: number, sizes: Sizes) {
 	return [
 		{ size: detail, lines: [range] },
 		{ size: detail, lines: [`${from}–${to}`] },
-		{ size: detailMin, lines: [`${from}–${to}`] },
 		{ size: detail, lines: [short] },
+		{ size: detailMin, lines: [`${from}–${to}`] },
 		{ size: detailMin, lines: [short] },
 		{ size: detail, lines: [`${from} –`, to] },
 		{ size: detailMin, lines: [`${from} –`, to] },
@@ -184,8 +186,9 @@ export function boxLines(
 			if (meeting.name && room(size) >= 1) {
 				const most = Math.min(3, room(size));
 				const { lines, whole } = wrap(meeting.name, width, size, 400, measure, most);
-				// One cut-off line of a subject name is only clutter
-				if (whole || (lines.length > 1 && readable(lines[0]!))) add(lines, size);
+				// Only the end may be cut off. One cut-off line, or a cut-off word before others, is clutter.
+				const start = lines.slice(0, -1);
+				if (whole || (start.length && start.every((line) => !line.endsWith('…')))) add(lines, size);
 			}
 		};
 

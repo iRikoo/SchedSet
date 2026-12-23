@@ -14,16 +14,22 @@
 	import Segmented from './Segmented.svelte';
 	import TextSchedule from './TextSchedule.svelte';
 
-	let { store, options }: { store: ScheduleStore; options: PictureOptions } = $props();
+	interface Props {
+		store: ScheduleStore;
+		options: PictureOptions;
+		/** On a phone, saving is a long way below the picture */
+		onsave: () => void;
+	}
+	let { store, options, onsave }: Props = $props();
 
 	const styles: { value: StyleName; label: string }[] = [
 		{ value: 'minimal', label: 'Minimal' },
 		{ value: 'colorful', label: 'Colorful' },
-		{ value: 'dark', label: 'Dark' }
+		{ value: 'dark', label: 'Black' }
 	];
 	const papers: { value: Paper; label: string }[] = [
-		{ value: 'phone', label: 'Phone' },
-		{ value: 'a4', label: 'A4 page' }
+		{ value: 'phone', label: 'Wallpaper' },
+		{ value: 'a4', label: 'A4 print' }
 	];
 	const clocks: { value: ClockSpace; label: string }[] = [
 		{ value: 'none', label: 'None' },
@@ -73,7 +79,7 @@
 		onpick={(style) => store.setStyle(style)}
 	/>
 	<Segmented
-		legend="Size"
+		legend="Save as"
 		name="paper"
 		options={papers}
 		value={paper}
@@ -81,18 +87,11 @@
 	/>
 	{#if paper === 'phone'}
 		<Segmented
-			legend="Phone size"
+			legend="Phone type"
 			name="phone"
 			options={options.sizes}
 			value={options.size}
 			onpick={(value) => (options.size = value)}
-		/>
-		<Segmented
-			legend="Space for the clock"
-			name="clock"
-			options={clocks}
-			value={options.clock}
-			onpick={(value) => (options.clock = value)}
 		/>
 	{/if}
 	<label class="title">
@@ -110,7 +109,23 @@
 			}}
 		/>
 	</label>
+	{#if paper === 'phone'}
+		<details>
+			<summary>More options</summary>
+			<Segmented
+				legend="Room for lock screen clock"
+				name="clock"
+				options={clocks}
+				value={options.clock}
+				onpick={(value) => (options.clock = value)}
+			/>
+		</details>
+	{/if}
 </div>
+
+{#if store.confirmed}
+	<button type="button" class="d-btn to-save" onclick={onsave}>Continue to save</button>
+{/if}
 
 {#snippet note(text: string)}
 	<p class="note" role="status">
@@ -153,7 +168,7 @@
 			: 'The top is kept clear for your lock screen clock.'}
 	</p>
 {:else if store.style === 'dark'}
-	<p class="hint">Dark prints on a light page to save ink.</p>
+	<p class="hint">Black prints on a light page to save ink.</p>
 {/if}
 
 {#if store.meetings.length > 0}
@@ -179,6 +194,20 @@
 		font-size: 0.875rem;
 	}
 
+	details {
+		flex: 1 0 100%;
+	}
+
+	summary {
+		width: fit-content;
+		padding-block: 10px;
+		border-radius: 4px;
+		color: var(--color-primary);
+		font-size: 0.9375rem;
+		line-height: 24px;
+		cursor: pointer;
+	}
+
 	.title input {
 		width: 100%;
 		font-size: var(--font-size-min);
@@ -187,6 +216,18 @@
 	.title input::placeholder {
 		color: var(--text-muted);
 		opacity: 1;
+	}
+
+	.to-save {
+		width: 100%;
+		margin-top: 16px;
+	}
+
+	/* Saving is right beside the picture */
+	@media (min-width: 900px) {
+		.to-save {
+			display: none;
+		}
 	}
 
 	.note {

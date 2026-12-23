@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { flushSync, onMount } from 'svelte';
-	import { holdHeights, holdPlaces } from '#lib/motion.ts';
+	import { goTo, holdHeights, holdPlaces } from '#lib/motion.ts';
 	import { STYLES } from '#lib/render/styles.ts';
 	import { subjectKey } from '#lib/schedule/keys.ts';
 	import { LIMITS } from '#lib/schedule/schema.ts';
@@ -12,8 +12,11 @@
 		ScheduleStore,
 		UnreadLine
 	} from '#lib/schedule/types.ts';
+	import ConfirmStep from '../ConfirmStep.svelte';
 	import Doubts from '../Doubts.svelte';
 	import PasteBox from '../PasteBox.svelte';
+	import SharedSchedule from '../SharedSchedule.svelte';
+	import StepHeading from '../StepHeading.svelte';
 	import UnreadLines from '../UnreadLines.svelte';
 	import ClassCard, { type Warning } from './ClassCard.svelte';
 	import { doubtKey, groupDoubts, type DoubtGroup } from './doubt-groups.ts';
@@ -21,16 +24,34 @@
 	import { issueText } from './issue-text.ts';
 	import { watchPress } from './press.svelte.ts';
 
-	let { store }: { store: ScheduleStore } = $props();
+	interface Props {
+		store: ScheduleStore;
+		/** Inside another app, whose notice at the top of the page goes first */
+		inApp: boolean;
+		/** The classes are confirmed: on to the next step */
+		onnext: () => void;
+		/** The paste box is open again, to add more to the list */
+		adding?: boolean;
+	}
+	let { store, inApp, onnext, adding = $bindable(false) }: Props = $props();
 
 	let openId = $state<string | null>(null);
 	let freshId = $state<string | null>(null);
 	let list: HTMLElement | undefined = $state();
 	let addButton: HTMLButtonElement | undefined = $state();
+	let checkHeading: HTMLElement | undefined = $state();
 	let dialog: HTMLDialogElement | undefined = $state();
 
 	onMount(watchPress);
 
+	const empty = $derived(store.meetings.length === 0);
+	$effect.pre(() => {
+		// The box is always open for an empty list, and closes with its first class
+		if (empty) adding = false;
+	});
+	const count = $derived(
+		store.meetings.length === 1 ? '1 class' : `${store.meetings.length} classes`
+	);
 	const full = $derived(store.meetings.length >= LIMITS.meetings);
 
 	function edgeOf(meeting: Meeting): string | undefined {
@@ -193,12 +214,36 @@
 		focusCard(id);
 	}
 
+	/** Goes to what has to be fixed. Without an issue, to the first one from the top of the page. */
+	function fix(issue?: Issue) {
+		const first = issue ?? store.issues.find(({ blocks, ids }) => blocks && ids.length);
+		const id = first?.ids[0];
+		if (store.unreadCount && !issue?.ids.length) {
+			goTo(list?.querySelector<HTMLElement>('#unread'));
+		} else if (!issue && groups.length) {
+			goTo(list?.querySelector<HTMLElement>(`#ask-${groups[0]!.id}`));
+		} else if (id) {
+			openCard(id);
+			goTo(document.activeElement as HTMLElement);
+		}
+	}
+
 	function addUnread(line: UnreadLine) {
 		const slide = holdPlaces(list);
 		const id = store.addUnread(line);
 		if (!id) return;
 		openCard(id);
 		slide();
+	}
+
+	function dismiss(line: UnreadLine | null) {
+		store.dismissUnread(line);
+		// The button that was pressed is gone now
+		flushSync();
+		const next = list?.querySelector<HTMLElement>(store.unreadCount ? '#unread' : '[data-next]');
+		// Only the last thing to fix leads on to confirming. Otherwise the page stays where it is.
+		if (store.canConfirm) goTo(next, 'center');
+		else (next ?? addButton)?.focus({ preventScroll: true });
 	}
 
 	function remove(id: string) {
@@ -246,93 +291,129 @@
 	}
 </script>
 
+{#snippet addClass()}
+	<button
+		type="button"
+		class="d-btn add"
+		bind:this={addButton}
+		disabled={full}
+		aria-describedby={full ? 'list-full' : undefined}
+		onclick={add}
+	>
+		<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+			<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+		</svg>
+		Add class
+	</button>
+{/snippet}
+
 <div class="editor" bind:this={list}>
-	<PasteBox {store} hold={() => holdPlaces(list)} />
-	<UnreadLines {store} {full} onadd={addUnread} />
-	<Doubts {groups} onyes={answerAll} oneach={checkEach} />
+	<section aria-labelledby="add">
+		<StepHeading step={1} id="add" state={empty || adding ? 'current' : 'done'}>
+			Add your classes
+		</StepHeading>
+		<div class="parts">
+			<PasteBox {store} hold={() => holdPlaces(list)} bind:opened={adding} />
+			{#if empty}
+				<p class="or">Or type them in yourself. Each one takes a code, days and times.</p>
+				<div class="actions">{@render addClass()}</div>
+			{/if}
+		</div>
+	</section>
 
-	{#if store.meetings.length === 0}
-		<p class="or">Or add your classes yourself. Each one takes a code, days and times.</p>
-	{:else}
-		<ul class="classes">
-			{#each store.meetings as meeting (meeting.id)}
-				<li>
-					<ClassCard
-						{meeting}
-						edge={edgeOf(meeting)}
-						warnings={warnings.get(meeting.id) ?? []}
-						open={openId === meeting.id}
-						fresh={freshId === meeting.id}
-						ontoggle={() => toggle(meeting.id)}
-						ondelete={() => remove(meeting.id)}
-						onchange={(update) => change(meeting.id, update)}
-						onkeep={(flag) => keep(meeting.id, flag)}
-					/>
-				</li>
-			{/each}
-		</ul>
-	{/if}
-
-	<div class="actions">
-		<button
-			type="button"
-			class="d-btn d-btn-primary add"
-			bind:this={addButton}
-			disabled={full}
-			aria-describedby={full ? 'list-full' : undefined}
-			onclick={add}
+	<section aria-labelledby="classes">
+		<StepHeading
+			step={2}
+			id="classes"
+			state={store.confirmed ? 'done' : empty || adding ? 'later' : 'current'}
+			aside={empty ? undefined : count}
+			bind:el={checkHeading}
 		>
-			<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-				<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-			</svg>
-			Add class
-		</button>
-		<button type="button" class="d-btn" disabled={!store.canUndo} onclick={undo}>
-			<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-				<path
-					d="M6 3 3 6l3 3M3 6h6.5a3.5 3.5 0 0 1 0 7H7"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.75"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				/>
-			</svg>
-			Undo
-		</button>
-		<button
-			type="button"
-			class="d-btn d-btn-ghost"
-			disabled={store.meetings.length === 0}
-			onclick={() => dialog?.showModal()}
-		>
-			Clear
-		</button>
-	</div>
+			Check your classes
+		</StepHeading>
+		<div class="parts">
+			<SharedSchedule
+				{store}
+				onshow={() => !inApp && checkHeading?.scrollIntoView()}
+				ondone={() => checkHeading?.focus({ preventScroll: true })}
+				hold={() => holdPlaces(list)}
+			/>
+			<UnreadLines {store} {full} onadd={addUnread} ondismiss={dismiss} />
+			<Doubts {groups} onyes={answerAll} oneach={checkEach} />
 
-	{#if full}
-		<p class="note" id="list-full">The list is full at {LIMITS.meetings} classes.</p>
-	{/if}
+			{#if empty}
+				<p class="or">They will show here, so you can fix anything that is wrong.</p>
+			{:else}
+				<ul class="classes">
+					{#each store.meetings as meeting (meeting.id)}
+						<li>
+							<ClassCard
+								{meeting}
+								edge={edgeOf(meeting)}
+								warnings={warnings.get(meeting.id) ?? []}
+								open={openId === meeting.id}
+								fresh={freshId === meeting.id}
+								ontoggle={() => toggle(meeting.id)}
+								ondelete={() => remove(meeting.id)}
+								onchange={(update) => change(meeting.id, update)}
+								onkeep={(flag) => keep(meeting.id, flag)}
+							/>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 
-	<p class="note" role="status">
-		{#if !store.savedOnDevice}
-			<span class="unsaved">
-				<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-					<path
-						d="M8 1.8 15 14H1Z M8 6.2v3.6 M8 11.7v.1"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
-				This browser is not keeping your schedule. It will be gone when you close the page.
-			</span>
-		{:else if store.meetings.length}
-			Saved on this device
-		{/if}
-	</p>
+			{#if !empty || store.canUndo}
+				<div class="actions">
+					{#if !empty}{@render addClass()}{/if}
+					<button type="button" class="d-btn" disabled={!store.canUndo} onclick={undo}>
+						<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+							<path
+								d="M6 3 3 6l3 3M3 6h6.5a3.5 3.5 0 0 1 0 7H7"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.75"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							/>
+						</svg>
+						Undo
+					</button>
+					{#if !empty}
+						<button type="button" class="d-btn d-btn-ghost" onclick={() => dialog?.showModal()}>
+							Delete all classes
+						</button>
+					{/if}
+				</div>
+			{/if}
+
+			{#if full}
+				<p class="note" id="list-full">The list is full at {LIMITS.meetings} classes.</p>
+			{/if}
+
+			<p class="note" role="status">
+				{#if !store.savedOnDevice}
+					<span class="unsaved">
+						<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+							<path
+								d="M8 1.8 15 14H1Z M8 6.2v3.6 M8 11.7v.1"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.5"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							/>
+						</svg>
+						This browser is not keeping your schedule. It will be gone when you close the page.
+					</span>
+				{:else if !empty}
+					Saved on this device
+				{/if}
+			</p>
+
+			{#if !empty}<ConfirmStep {store} primary={!adding} onfix={fix} {onnext} />{/if}
+		</div>
+	</section>
 
 	<p class="sr-only" role="status">{announced}</p>
 
@@ -346,11 +427,11 @@
 	</div>
 
 	<dialog bind:this={dialog} aria-labelledby="clear-title" aria-describedby="clear-text">
-		<h3 id="clear-title">Clear all classes?</h3>
+		<h3 id="clear-title">Delete all classes?</h3>
 		<p id="clear-text">You can still undo this until you close the page.</p>
 		<form method="dialog">
 			<button class="d-btn">Keep them</button>
-			<button type="button" class="d-btn d-btn-error" onclick={clear}>Clear all</button>
+			<button type="button" class="d-btn d-btn-error" onclick={clear}>Delete all</button>
 		</form>
 	</dialog>
 </div>
@@ -359,8 +440,18 @@
 	.editor {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: 16px;
+		gap: 56px;
 		min-width: 0;
+	}
+
+	section {
+		min-width: 0;
+	}
+
+	.parts {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
 	}
 
 	ul {
@@ -375,7 +466,6 @@
 	}
 
 	.or {
-		margin-top: 8px;
 		color: var(--text-muted);
 	}
 

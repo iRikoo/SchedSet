@@ -1,14 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import ClassList from '#lib/components/editor/ClassList.svelte';
-	import ConfirmStep from '#lib/components/ConfirmStep.svelte';
 	import InAppNotice from '#lib/components/InAppNotice.svelte';
 	import Preview from '#lib/components/Preview.svelte';
 	import SaveStep from '#lib/components/SaveStep.svelte';
-	import SharedSchedule from '#lib/components/SharedSchedule.svelte';
+	import StepHeading from '#lib/components/StepHeading.svelte';
 	import { createPictureOptions, type PictureOptions } from '#lib/export/options.svelte.ts';
 	import { readPlace, type Place } from '#lib/export/place.ts';
-	import { holdPlaces } from '#lib/motion.ts';
+	import { goTo } from '#lib/motion.ts';
 	import { browserStorage, PREVIOUS_KEY, STORAGE_KEY } from '#lib/schedule/storage.ts';
 	import { createScheduleStore } from '#lib/schedule/store.svelte.ts';
 	import type { ScheduleStore } from '#lib/schedule/types.ts';
@@ -28,17 +27,13 @@
 		};
 	});
 
+	/** More classes are being added, which goes before saving */
+	let adding = $state(false);
+	let styleHeading: HTMLElement | undefined = $state();
 	let saveHeading: HTMLElement | undefined = $state();
-	function goToSave() {
-		saveHeading?.focus({ preventScroll: true });
-		saveHeading?.scrollIntoView();
-	}
-
-	let classesSection: HTMLElement | undefined = $state();
-	let classesHeading: HTMLElement | undefined = $state();
-	/** Someone who followed a link comes for the classes. Inside an app, the notice above goes first. */
-	function goToClasses() {
-		if (!tool?.place.app) classesHeading?.scrollIntoView();
+	/** Side by side, the picture is already in view, so the next step is to save. As wide as in the styles. */
+	function goOn() {
+		goTo(matchMedia('(min-width: 900px)').matches ? saveHeading : styleHeading);
 	}
 
 	// Taller than most screens, so it scrolls until its end shows and stays there
@@ -94,42 +89,39 @@
 	{/if}
 
 	<div class="work">
-		<section aria-labelledby="classes" bind:this={classesSection}>
-			<div class="heading">
-				<h2 id="classes" tabindex="-1" bind:this={classesHeading}>Your classes</h2>
-				{#if store?.meetings.length}
-					<p>{store.meetings.length === 1 ? '1 class' : `${store.meetings.length} classes`}</p>
-				{/if}
-			</div>
+		<div class="classes">
 			{#if tool}
-				<SharedSchedule
-					store={tool.store}
-					onshow={goToClasses}
-					ondone={() => classesHeading?.focus({ preventScroll: true })}
-					hold={() => holdPlaces(classesSection)}
-				/>
-				<ClassList store={tool.store} />
-				<ConfirmStep store={tool.store} ongotosave={goToSave} />
+				<ClassList store={tool.store} inApp={!!tool.place.app} onnext={goOn} bind:adding />
 			{:else}
+				<StepHeading step={1} id="add" state="current">Add your classes</StepHeading>
 				<div class="ghost list"></div>
 			{/if}
-		</section>
+		</div>
 		<section
 			class="preview"
 			aria-labelledby="preview"
 			bind:clientHeight={previewHeight}
 			style:top="{previewTop}px"
 		>
-			<h2 id="preview">Preview</h2>
+			<StepHeading step={3} id="preview" state="later" bind:el={styleHeading}>
+				Choose the look
+			</StepHeading>
 			{#if tool}
-				<Preview store={tool.store} options={tool.options} />
+				<Preview store={tool.store} options={tool.options} onsave={() => goTo(saveHeading)} />
 			{:else}
 				<div class="ghost picture"></div>
 			{/if}
 		</section>
 		<section aria-labelledby="save">
-			<h2 id="save" tabindex="-1" bind:this={saveHeading}>Save</h2>
-			{#if tool}<SaveStep {...tool} />{/if}
+			<StepHeading
+				step={4}
+				id="save"
+				state={store?.confirmed && !adding ? 'current' : 'later'}
+				bind:el={saveHeading}
+			>
+				Save or share
+			</StepHeading>
+			{#if tool}<SaveStep {...tool} {adding} />{/if}
 		</section>
 	</div>
 </main>
@@ -171,32 +163,8 @@
 		gap: 56px;
 	}
 
-	.work section {
+	.work > * {
 		min-width: 0;
-	}
-
-	/* Not under the bar that stays at the top */
-	#classes,
-	#save {
-		scroll-margin-top: 100px;
-	}
-
-	h2 {
-		margin-bottom: 20px;
-		font-size: 1.5rem;
-	}
-
-	.heading {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 12px;
-	}
-
-	.heading p {
-		color: var(--text-muted);
-		font-size: 0.9375rem;
-		font-variant-numeric: tabular-nums;
 	}
 
 	/* Holds the place until the saved schedule has been read */
@@ -216,19 +184,19 @@
 	/* The page arrives from top to bottom */
 	@media (prefers-reduced-motion: no-preference) {
 		.hero,
-		.work section {
+		.work > * {
 			animation: rise 320ms ease-out backwards;
 		}
 
-		.work section:nth-child(1) {
+		.work > :nth-child(1) {
 			animation-delay: 50ms;
 		}
 
-		.work section:nth-child(2) {
+		.work > :nth-child(2) {
 			animation-delay: 100ms;
 		}
 
-		.work section:nth-child(3) {
+		.work > :nth-child(3) {
 			animation-delay: 150ms;
 		}
 	}

@@ -21,12 +21,13 @@ describe.each(Object.entries(STYLES))('%s style', (_, style) => {
 
 	it('writes six-digit colors', () => {
 		const all = [style.background, style.text, style.muted, style.line];
-		for (const slot of style.slots) all.push(slot.fill, slot.text, slot.edge);
+		for (const slot of style.slots) all.push(slot.fill, slot.code, slot.text, slot.edge);
 		for (const color of all) expect(color).toMatch(/^#[0-9a-f]{6}$/);
 	});
 
 	it('keeps every text readable', () => {
 		for (const slot of style.slots) {
+			expect(contrast(slot.code, slot.fill)).toBeGreaterThanOrEqual(4.5);
 			expect(contrast(slot.text, slot.fill)).toBeGreaterThanOrEqual(4.5);
 		}
 		expect(contrast(style.text, style.background)).toBeGreaterThanOrEqual(4.5);

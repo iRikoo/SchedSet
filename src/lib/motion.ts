@@ -81,3 +81,9 @@ export function holdHeights(root: HTMLElement | undefined): () => void {
 		}
 	};
 }
+
+/** Moves the focus to a part of the page, and slides the page there */
+export function goTo(el: HTMLElement | null | undefined, block: ScrollLogicalPosition = 'start') {
+	el?.focus({ preventScroll: true });
+	el?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block });
+}
