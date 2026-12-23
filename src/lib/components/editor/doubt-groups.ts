@@ -54,6 +54,13 @@ export function groupDoubts(meetings: readonly Meeting[], alone: ReadonlySet<str
 				'These were put together from separate parts of your schedule. Do the days, times and rooms match?',
 			yes: 'All match',
 			classes: having('pairing')
+		},
+		{
+			id: 'unclear',
+			kind: 'unclear',
+			question: 'Parts of these were hard to see. Do they match your photo?',
+			yes: 'All match',
+			classes: having('unclear')
 		}
 	];
 	return groups.filter(({ classes }) => classes.length > 1);

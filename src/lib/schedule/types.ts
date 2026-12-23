@@ -28,7 +28,8 @@ export interface Meeting {
 	flags: ReadFlag[];
 }
 
-export type FlagKind = 'missing-ampm' | 'ambiguous-day' | 'suspect-time' | 'unread' | 'pairing';
+export type FlagKind =
+	'missing-ampm' | 'ambiguous-day' | 'suspect-time' | 'unread' | 'pairing' | 'unclear';
 
 /**
  * A doubt the student has to answer. The meeting already holds the suggested value.
@@ -39,6 +40,7 @@ export type FlagKind = 'missing-ampm' | 'ambiguous-day' | 'suspect-time' | 'unre
  * - unread: on the field that was left empty.
  * - pairing: on 'room' when only the room is in doubt, otherwise on 'days'. The one on 'days' is
  *   removed by editing the days, the start or the end.
+ * - unclear: words of a photo that were hard to see. One per meeting, on the field that matters most.
  */
 export interface ReadFlag {
 	kind: FlagKind;

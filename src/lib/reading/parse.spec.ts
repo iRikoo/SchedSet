@@ -233,3 +233,256 @@ it('reads a very long paste quickly', () => {
 	parse('M'.repeat(50_000));
 	expect(performance.now() - start).toBeLessThan(2000);
 });
+
+/** One line per class: code, name, days, time, room, then its doubts */
+const full = (result: ReturnType<typeof parseSchedule>) =>
+	result.meetings.map((m) => {
+		const time = m.start !== null && m.end !== null ? formatRange(m.start, m.end) : '';
+		const flags = m.flags.map((flag) => `${flag.kind}/${flag.field}`).join(' ');
+		return [m.code, m.name, m.days?.join(''), time, m.room, flags].filter(Boolean).join(' | ');
+	});
+const tabbed = (...rows: string[][]) => rows.map((row) => row.join('\t')).join('\n');
+
+describe('a student portal', () => {
+	const row = (
+		id: string,
+		subject: string,
+		from: string,
+		to: string,
+		days: string,
+		room: string
+	) => [id, 'BSIT II-A', subject, from, to, days, room, ''];
+	const more = (days: string, room: string) => ['', '', '', '07:00a', '10:00a', days, room, ''];
+	const rows = [
+		row(
+			'512015',
+			'GEC-RPH - Readings in Philippine History',
+			'14:30:00',
+			'16:00:00',
+			'MW',
+			'JPL 207'
+		),
+		row('512012', 'IT 11*** - Networking 2', '07:00:00', '09:00:00', 'T', 'CISCOLAB'),
+		more('TH', 'SHL-LAB Cisco'),
+		row('512010', 'COMP 5*** - Information Management', '07:00:00', '09:00:00', 'M', 'JPL 207'),
+		more('W', 'N/A'),
+		row('512014', 'IT 14*** - Capstone Project 1', '16:30:00', '19:30:00', 'T', 'TBA'),
+		row('512017', 'MATH *4* - Differential Calculus', '14:00:00', '17:00:00', 'TH', 'TBA'),
+		row(
+			'512011',
+			'IT 10*** - Human Computer Interaction (HCI)',
+			'09:30:00',
+			'11:30:00',
+			'M',
+			'JPL 207'
+		),
+		row(
+			'512013',
+			'IT 12 MT ELEC 3 - Interactive Multimedia Authoring',
+			'09:30:00',
+			'11:30:00',
+			'T',
+			'JPL 207'
+		),
+		row('512016', 'MATH 3C* - Probability and Statistics', '16:00:00', '17:30:00', 'MW', 'JPL 207'),
+		row('512018', 'PE 4 - Team Sports and Recreation', '13:00:00', '15:00:00', 'T', 'LB GYM-A5')
+	];
+	const expected = [
+		'GEC-RPH | Readings in Philippine History | 02 | 2:30 – 4:00 PM | JPL 207',
+		'IT 11 | Networking 2 | 1 | 7:00 – 9:00 AM | CISCOLAB',
+		'IT 11 | Networking 2 | 3 | 7:00 – 10:00 AM | SHL-LAB Cisco',
+		'COMP 5 | Information Management | 0 | 7:00 – 9:00 AM | JPL 207',
+		'COMP 5 | Information Management | 2 | 7:00 – 10:00 AM',
+		'IT 14 | Capstone Project 1 | 1 | 4:30 – 7:30 PM | TBA',
+		'MATH 4 | Differential Calculus | 3 | 2:00 – 5:00 PM | TBA',
+		'IT 10 | Human Computer Interaction (HCI) | 0 | 9:30 – 11:30 AM | JPL 207',
+		'IT 12 | Interactive Multimedia Authoring | 1 | 9:30 – 11:30 AM | JPL 207',
+		'MATH 3C | Probability and Statistics | 02 | 4:00 – 5:30 PM | JPL 207',
+		'PE 4 | Team Sports and Recreation | 1 | 1:00 – 3:00 PM | LB GYM-A5'
+	];
+	const short = ['CLASS CODE', 'BLOCK', 'SUBJECT', 'TIME', 'DAYS', 'ROOM', 'STATUS'];
+	const wide = ['CLASS CODE', 'BLOCK', 'SUBJECT', 'TIME', '', 'DAYS', 'ROOM', 'STATUS'];
+	/** As linesFromHtml gives them: a heading with colspan=2 leaves an empty cell */
+	const html = (table: string[][]) =>
+		parseSchedule(
+			table.map((cells) => ({ source: 'html', cells: cells.map((text) => ({ text })) }))
+		);
+
+	it.each([
+		['a heading one cell short', [short, ...rows]],
+		['a blank heading cell', [wide, ...rows]],
+		['no heading', rows]
+	])('reads text with %s', (_, table) => {
+		const result = parse(tabbed(...table));
+		expect(full(result)).toEqual(expected);
+		expect(result.leftovers).toEqual([]);
+	});
+
+	it.each([
+		['colspan in the heading', [wide, ...rows]],
+		['no heading', rows]
+	])('reads a table with %s', (_, table) => {
+		const result = html(table);
+		expect(full(result)).toEqual(expected);
+		expect(result.leftovers).toEqual([]);
+	});
+
+	it('reads the view of the staff, with no heading', () => {
+		const staff = (...own: string[]) => [
+			'BSIT III-A',
+			own[0]!,
+			'BSIT2023',
+			...own.slice(1),
+			'2026-07-28',
+			'Open',
+			'more...',
+			'tally...'
+		];
+		const text = tabbed(
+			staff('512054', 'COMP 6**', 'Applications Development', '07:00a', '09:00a', 'S', 'SHL-LAB 3'),
+			staff('512055', 'IT 16***', 'Discrete Structures', '10:30a', '12:00p', 'TTH', 'JPL 207'),
+			staff('512059', 'FL*', 'Foreign Language', '07:00a', '10:00a', 'W', 'TBA'),
+			staff('512060', '*RIZAL', 'The Life and Works of Rizal', '11:30a', '02:30p', 'W', 'TBA'),
+			staff('512061', 'PHYS 1****', 'Calculus-based Physics 1', '01:30p', '04:30p', 'S', 'JPL 207')
+		);
+		expect(full(parse(text))).toEqual([
+			'COMP 6 | Applications Development | 5 | 7:00 – 9:00 AM | SHL-LAB 3 | ambiguous-day/days',
+			'IT 16 | Discrete Structures | 13 | 10:30 AM – 12:00 PM | JPL 207',
+			'FL | Foreign Language | 2 | 7:00 – 10:00 AM | TBA',
+			'RIZAL | The Life and Works of Rizal | 2 | 11:30 AM – 2:30 PM | TBA',
+			'PHYS 1 | Calculus-based Physics 1 | 5 | 1:30 – 4:30 PM | JPL 207 | ambiguous-day/days'
+		]);
+	});
+});
+
+describe('school programs', () => {
+	it('reads a senior high program, without the teachers', () => {
+		const text =
+			'M/W/F\n' +
+			tabbed(
+				['PERIOD', 'NO. OF MINUTES', 'COURSE CODE', 'SUBJECTS', 'TEACHERS'],
+				['7:20-8:20', '(60)', 'CORE', '21ST CENTURY LITERATURE FROM THE PHILIPPINES', 'PAT SAMPLE'],
+				['9:20-9:50', '(20)', 'B R E A K T I M E'],
+				['9:50-10:50', '(60)', 'APPLIED', 'EMPOWERMENT TECHNOLOGIES', 'LEE MOCK'],
+				['TUESDAY'],
+				['9:50-10:50', '(60)', '', 'HOMEROOM GUIDANCE', 'PAT SAMPLE']
+			);
+		const result = parse(text);
+		expect(full(result)).toEqual([
+			'21ST CENTURY | 21ST CENTURY LITERATURE FROM THE PHILIPPINES | 024 | 7:20 – 8:20 AM | missing-ampm/start',
+			'EMPOWERMENT | EMPOWERMENT TECHNOLOGIES | 024 | 9:50 – 10:50 AM | missing-ampm/start',
+			'HOMEROOM GUIDANCE | HOMEROOM GUIDANCE | 1 | 9:50 – 10:50 AM | missing-ampm/start'
+		]);
+		expect(JSON.stringify(result)).not.toMatch(/SAMPLE|MOCK/);
+	});
+
+	it('reads an exam schedule under its dates', () => {
+		const text = tabbed(
+			['TIME', 'NO. OF MINUTES', 'SUBJECT', 'TEACHER'],
+			['DAY 1'],
+			['OCTOBER 18, 2022'],
+			['7:30-8:30 AM', '60', 'ENGLISH', 'MS. SAMPLE'],
+			['RECESS'],
+			['DAY 2'],
+			['OCTOBER 19, 2022'],
+			['1:00-2:00 PM', '60', 'FILIPINO', 'MR. MOCK']
+		);
+		const result = parse(text);
+		expect(full(result)).toEqual(['ENGLISH | 1 | 7:30 – 8:30 AM', 'FILIPINO | 2 | 1:00 – 2:00 PM']);
+		expect(result.leftovers).toEqual([]);
+	});
+
+	it('reads the routine of one day', () => {
+		const text =
+			'Date: 24-12-2026 (Thursday)\n' +
+			tabbed(
+				['S.N', 'Batches', 'Time', 'Subjects', "Teachers'", 'Room No'],
+				['02', 'BBA 2nd Year', '08am-09am', 'Financial Management', 'A Sir', '03']
+			);
+		expect(full(parse(text))).toEqual(['Financial Management | 3 | 8:00 – 9:00 AM | 03']);
+	});
+
+	it('asks about a day written as a number', () => {
+		const text = tabbed(
+			['Subject', 'Day', 'Time'],
+			['IT 301', 'Day 1', '9:00-10:00 AM'],
+			['IT 302', 'day7', '9:00-10:00 AM']
+		);
+		expect(parse(text).meetings).toMatchObject([
+			{ days: [0], flags: [{ kind: 'ambiguous-day', field: 'days', raw: 'Day 1' }] },
+			{ days: [6], flags: [{ kind: 'ambiguous-day', field: 'days', raw: 'day7' }] }
+		]);
+	});
+
+	it('never takes Day 1 for a code', () => {
+		const { meetings } = parse('Day1\nDay1 9:00-10:00 AM');
+		expect(meetings).toEqual([]);
+	});
+
+	it('asks about two long names that shorten to one code', () => {
+		const text = tabbed(
+			['Subject Title', 'Days', 'Time'],
+			['General Mathematics and Statistics', 'MW', '9:00-10:00 AM'],
+			['General Mathematics Laboratory Work', 'TTh', '9:00-10:00 AM']
+		);
+		const { meetings } = parse(text);
+		expect(meetings.map((m) => m.code)).toEqual(['General Mathematics', 'General Mathematics']);
+		for (const { flags } of meetings) {
+			expect(flags).toMatchObject([{ kind: 'unread', field: 'code' }]);
+		}
+	});
+
+	it('keeps one long word as the name, and asks for the code', () => {
+		const text = tabbed(
+			['Subject', 'Days', 'Time'],
+			['Electroencephalographyandmore', 'MW', '9:00-10:00 AM']
+		);
+		expect(parse(text).meetings).toMatchObject([
+			{ code: '', name: 'Electroencephalographyandmore', flags: [{ field: 'code' }] }
+		]);
+	});
+
+	it('keeps CORE 101 as a code, and a subject called Break Dancing', () => {
+		const text = tabbed(
+			['Code', 'Description', 'Days', 'Time'],
+			['CORE 101', 'Algebra', 'MW', '9:00-10:00 AM'],
+			['PE 1', 'Break Dancing', 'F', '9:00-10:00 AM']
+		);
+		expect(full(parse(text))).toEqual([
+			'CORE 101 | Algebra | 02 | 9:00 – 10:00 AM',
+			'PE 1 | Break Dancing | 4 | 9:00 – 10:00 AM'
+		]);
+	});
+});
+
+describe('rows of a photo that were hard to see', () => {
+	const line = (cells: string[], unclear?: string[]) => ({
+		cells: cells.map((text) => ({ text })),
+		source: 'photo' as const,
+		...(unclear && { unclear })
+	});
+	const head = line(['Code', 'Days', 'Time', 'Room']);
+
+	it('asks about a code in every row it counts for', () => {
+		const { meetings } = parseSchedule([
+			head,
+			line(['IT 1+', 'M', '7:00-9:00 AM', 'JPL 207'], ['1+']),
+			line(['', 'W', '7:00-10:00 AM', 'JPL 207']),
+			line(['IT 20', 'T', '7:00-9:00 AM', 'JPL 207']),
+			line(['', 'TH', '7:00-10:00 AM', 'JPL 207'])
+		]);
+		const asked = meetings.map(({ flags }) => flags.some(({ kind }) => kind === 'unclear'));
+		expect(asked).toEqual([true, true, false, false]);
+	});
+
+	it('leaves over what is cut off below the table', () => {
+		const { meetings, leftovers } = parseSchedule([
+			head,
+			line(['IT 20', 'T', '7:00-9:00 AM', 'JPL 207']),
+			line(['Xl nhtc', 'T', '', 'D'], ['nhtc']),
+			line(['T', 'D', '', ''])
+		]);
+		expect(meetings.map(({ code }) => code)).toEqual(['IT 20']);
+		expect(leftovers).toHaveLength(2);
+	});
+});

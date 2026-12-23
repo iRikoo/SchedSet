@@ -150,3 +150,64 @@ it('keeps the name of a lab as the room, with the day in the row', () => {
 		'IT 12 | lab | 02 | 9:30 – 11:30 AM | R204'
 	]);
 });
+
+describe('dates and numbered days', () => {
+	const exam = (...top: string[]) => ['TIME\tSUBJECT', ...top, '7:30-8:30 AM\tENGLISH'].join('\n');
+	const flagged = 'ENGLISH | 7:30 – 8:30 AM | unread/days';
+
+	it('takes two or more dates as day headings', () => {
+		const text = 'October 18, 2022\nHCI 9:30am-11:30am\nOctober 19, 2022\nRPH 1:00pm-2:30pm';
+		expect(read(text)).toEqual(['HCI | 1 | 9:30 – 11:30 AM', 'RPH | 2 | 1:00 – 2:30 PM']);
+	});
+
+	it('leaves a single date on top alone', () => {
+		expect(read('October 18, 2022\nIT 301 MWF 9:00-10:00 AM')).toEqual([
+			'IT 301 | 024 | 9:00 – 10:00 AM'
+		]);
+	});
+
+	it.each([
+		['DAY 1', 'OCTOBER 18, 2022'],
+		['DAY1', 'October 18, 2022'],
+		['DAY 1 - OCTOBER 18, 2022'],
+		['DAY1\tOCTOBER 18, 2022']
+	])('gives the weekday of the date with %s %s', (...top) => {
+		expect(read(exam(...top))).toEqual(['ENGLISH | 1 | 7:30 – 8:30 AM']);
+	});
+
+	it('never keeps the day of Day 1 for a Day 2 whose date cannot be read', () => {
+		const text = exam('DAY 1', 'OCTOBER 18, 2022') + '\nDAY 2\n19 OCTOBER\n9:00-10:00 AM\tMATH';
+		expect(read(text)).toEqual([
+			'ENGLISH | 1 | 7:30 – 8:30 AM',
+			'MATH | 9:00 – 10:00 AM | unread/days'
+		]);
+	});
+
+	it('gives no day to Day 1 alone', () => {
+		expect(read(exam('DAY 1'))).toEqual([flagged]);
+	});
+
+	it('takes the day of a line such as Date: 24-12-2026 (Thursday)', () => {
+		expect(read('Date: 24-12-2026 (Thursday)\nHCI 9:30am-11:30am')).toEqual([
+			'HCI | 3 | 9:30 – 11:30 AM'
+		]);
+	});
+
+	it('does not take the day something was printed', () => {
+		expect(read('Date printed: Thursday\nIT 1 9:30am-11:30am')).toContain(
+			'IT 1 | 9:30 – 11:30 AM | unread/days'
+		);
+	});
+
+	it('asks about a heading that was hard to see in a photo', () => {
+		const line = (text: string, unclear?: string[]) => ({
+			source: 'photo' as const,
+			cells: [{ text }],
+			...(unclear && { unclear })
+		});
+		const { meetings } = parseSchedule([line('Monday', ['Monday']), line('HCI 9:30am-11:30am')]);
+		expect(meetings).toMatchObject([
+			{ days: [0], flags: [{ kind: 'unclear', field: 'days', raw: 'Monday' }] }
+		]);
+	});
+});

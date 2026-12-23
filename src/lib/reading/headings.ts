@@ -9,9 +9,31 @@ export type Heading = string;
 
 const letters = (text: string) => /\p{L}/u.test(text);
 
+const DATE =
+	/^(?:day ?\d+\W+)?(?:\p{L}{3,9}day\W+)?(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)\p{L}*\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})$/iu;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** The day of the week of a date on a line of its own, as in the schedule of an exam: October 18, 2022 */
+function dateIn(cells: readonly string[]): Heading | null {
+	const text = cells.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+	const [, month, day, year] = DATE.exec(text) ?? [];
+	if (!month) return null;
+	const at = MONTHS.indexOf(month.slice(0, 3).toLowerCase());
+	const date = new Date(Date.UTC(Number(year), at, Number(day)));
+	return date.getUTCDate() === Number(day) ? WEEK[date.getUTCDay()]! : null;
+}
+
+/** Date: 24-12-2026 (Thursday), on top of a program for one day */
+const DATED = /^date\b(?!.*(?:print|issue|generat|enrol)).*?\b(\p{L}{3,6}day)\W*$/iu;
+/** DAY 1 of an exam, on a line of its own */
+const NUMBERED = /^day ?\d{1,2}\W*$/i;
+
 /** A day on a line of its own: Monday, *MON*, Tue & Thu, MWF. Null for any other line. */
 export function headingIn(cells: readonly string[]): Heading | null {
 	const filled = cells.filter(Boolean);
+	const dated = DATED.exec(filled.join(' '))?.[1];
+	if (dated && readDays(dated)) return dated;
 	if (filled.length !== 1) return null;
 	const text = filled[0]!
 		.replace(/\([^)]*\)?\W*$/, '')
@@ -48,8 +70,26 @@ export function findHeadings(
 		const heading = header ? null : headingIn(cells);
 		if (heading !== null) found.set(i, heading);
 	});
-	const first = [...found.keys()][0];
-	if (first === undefined) return found;
+	const joined = (i: number) => lines[i]?.cells.filter(Boolean).join(' ') ?? '';
+	const dates = new Map(
+		lines.flatMap(({ cells, header }, i) => {
+			const day = header ? null : dateIn(cells);
+			return day ? [[i, day] as const] : [];
+		})
+	);
+	// One date alone may only tell when the page was printed, unless it is beside or below a Day 1
+	const several = dates.size > 1;
+	for (const [i, day] of dates) {
+		if (several || /^day ?\d/i.test(joined(i)) || NUMBERED.test(joined(i - 1))) found.set(i, day);
+	}
+	// A Day 2 without a date that can be read must not keep the day of Day 1
+	if ([...dates.keys()].some((i) => found.has(i))) {
+		lines.forEach((_, i) => {
+			if (NUMBERED.test(joined(i)) && !dates.has(i - 1)) found.set(i, '');
+		});
+	}
+	const first = Math.min(...found.keys());
+	if (!found.size) return found;
 
 	const text = (i: number) => lines[i]!.cells.filter(Boolean).join(' ');
 	const timed = (i: number) =>
@@ -99,7 +139,9 @@ export function readUnderDay(
 
 	let label = text.slice(0, first.from);
 	let rest = text.slice(first.from);
-	if (!letters(label) && times.length === 1) {
+	// A bracket right after the time holds the room, so the name is missing
+	const bracket = /^\s*\(/.test(text.slice(first.to));
+	if (!letters(label) && times.length === 1 && !bracket) {
 		const [name, tail] = splitAfter(text.slice(first.to), codeAt);
 		if (letters(name) && !NAMED_ROOM.test(name)) {
 			label = name;

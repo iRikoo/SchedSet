@@ -108,7 +108,7 @@ test('the text of a paste is never saved, only how many lines were not read', as
 test('pasting again asks first, and Undo brings the old list back', async ({ page }) => {
 	await page.goto('/');
 	await addClass(page, { code: 'OLD 1', days: ['Monday'], start: '10:00', end: '11:00' });
-	await page.getByRole('button', { name: 'Paste a schedule' }).click();
+	await page.getByRole('button', { name: 'Paste or use a photo' }).click();
 	await expect(box(page)).toBeFocused();
 	await paste(page, 'NEW 1 MWF 7-8AM');
 	const dialog = page.getByRole('dialog', { name: 'You already have classes' });
@@ -118,7 +118,7 @@ test('pasting again asks first, and Undo brings the old list back', async ({ pag
 	await page.getByRole('button', { name: 'Undo', exact: true }).click();
 	expect(await codes()).toEqual(['OLD 1']);
 
-	await page.getByRole('button', { name: 'Paste a schedule' }).click();
+	await page.getByRole('button', { name: 'Paste or use a photo' }).click();
 	await paste(page, 'NEW 1 MWF 7-8AM');
 	await dialog.getByRole('button', { name: 'Add to list' }).click();
 	expect(await codes()).toEqual(['OLD 1', 'NEW 1']);
@@ -210,7 +210,7 @@ test('questions and unread lines fit a 320 px phone', async ({ page }) => {
 	const size = await page.evaluate(() => {
 		document
 			.querySelectorAll('button')
-			.forEach((b) => b.textContent?.includes('Paste a') && b.click());
+			.forEach((b) => b.textContent?.includes('Paste or') && b.click());
 		return new Promise<string>((done) =>
 			setTimeout(() => done(getComputedStyle(document.querySelector('textarea')!).fontSize), 100)
 		);

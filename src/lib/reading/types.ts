@@ -7,7 +7,9 @@ export interface Cell {
 /** One line of a pasted schedule. A copied table keeps its cells, empty ones too. */
 export interface Line {
 	cells: Cell[];
-	source: 'html' | 'tab' | 'space';
+	source: 'html' | 'tab' | 'space' | 'photo';
+	/** Words of a photo that were hard to read */
+	unclear?: string[];
 }
 
 /** What the whole text says about how its days and times are written */

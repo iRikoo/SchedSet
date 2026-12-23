@@ -23,7 +23,7 @@ const NAMES: [Column, RegExp][] = [
 	],
 	[
 		'ignored',
-		/^(no|#|slots?|status|remarks?|grades?|fees?|capacity|enrolled|seats?|action|select|prerequisites?|mode|modality|campus|college|dept|department)$/
+		/^(no|#|s n|sn|batch(es)?|slots?|status|remarks?|grades?|(no of )?min(ute)?s|fees?|capacity|enrolled|seats?|action|select|prerequisites?|mode|modality|campus|college|dept|department)$/
 	],
 	['code', /^((subject|subj|course|crs|class|catalog) ?)?(code|no|nbr|number)$/],
 	['code', /^(subjects?|subj|courses?)$/],
@@ -33,7 +33,7 @@ const NAMES: [Column, RegExp][] = [
 	],
 	['type', /^(type|component|lec lab|lab lec)$/],
 	['days', /^(days?|class days?)$/],
-	['time', /^(time|times|time slot|class time|hour)$/],
+	['time', /^(time|times|time slot|class time|hour|periods?)$/],
 	['start', /^((start|begin|beginning)( time)?|time (start|in|from)|from)$/],
 	['end', /^((end|ending)( time)?|time (end|out|to)|to)$/],
 	[

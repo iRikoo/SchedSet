@@ -51,6 +51,8 @@ function question(flag: ReadFlag, { days, start, end, room }: Meeting): string {
 		case 'pairing':
 			if (flag.field !== 'room') return 'Check that these days and this time go together.';
 			return room ? `Is ${room} the right room for this class?` : 'Check the room.';
+		case 'unclear':
+			return `${from || 'This'} was hard to see. Does this class match your photo?`;
 		case 'unread':
 			return from
 				? `The ${NAMES[flag.field]} could not be read from ${from}.`

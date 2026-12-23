@@ -6,14 +6,14 @@ By [Raiven Ramos](https://github.com/iRikoo). Part of [DirectKit](https://direct
 
 ## What it does
 
-- Reads a schedule pasted from a school portal, or lets you type it in. Anything it is unsure about, it asks.
+- Reads a schedule pasted from a school portal, or a photo or screenshot of a class list or weekly grid, or lets you type it in. Anything it is unsure about, it asks.
 - Shows classes that overlap, and has you confirm the days and times before saving.
 - Saves a phone wallpaper (PNG) or an A4 page to print (PDF), in three styles.
 - Makes a link that classmates open as their own copy.
 
 ## Privacy
 
-There is no account and no server that receives your classes. They are saved in your own browser. A section link holds the classes in the link itself, after the `#`, which browsers don't send to the website. Anyone who has the link can read them.
+There is no account and no server that receives your classes. They are saved in your own browser. A photo is read on your device and is not kept. A section link holds the classes in the link itself, after the `#`, which browsers don't send to the website. Anyone who has the link can read them.
 
 ## Run it
 

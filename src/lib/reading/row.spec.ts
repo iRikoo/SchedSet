@@ -12,7 +12,12 @@ const at = (time: string) => {
 /** The day, time, room, type and doubts of each meeting, written the way the rules table has them */
 function read(text: string, ctx: Partial<DocContext> = {}) {
 	return readRow(text, { ...PLAIN, ...ctx }).meetings.map((m) => {
-		const names = { 'missing-ampm': 'ampm', 'ambiguous-day': 'day', 'suspect-time': 'time' };
+		const names = {
+			'missing-ampm': 'ampm',
+			'ambiguous-day': 'day',
+			'suspect-time': 'time',
+			unclear: 'unclear'
+		};
 		return {
 			days: m.days?.join('') ?? null,
 			start: m.start,

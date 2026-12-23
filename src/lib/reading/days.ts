@@ -82,6 +82,13 @@ export function readDays(
 		return flag;
 	};
 
+	// Some schools number their days. Day 1 is most likely a Monday, but that has to be asked.
+	const numbered = /^day ?([1-7])$/i.exec(clean)?.[1];
+	if (numbered) {
+		const days = [(Number(numbered) - 1) as Day];
+		return { days, parts: [days], units: [], flags: [doubt([])] };
+	}
+
 	if (/^(daily|every ?day)$/i.test(clean)) {
 		const days = span(0, 4);
 		return { days, parts: [days], units: [], flags: [doubt([span(0, 5), span(0, 6)])] };
