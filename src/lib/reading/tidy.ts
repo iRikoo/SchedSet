@@ -1,4 +1,5 @@
 import { LIMITS } from '../schedule/schema.ts';
+import { stripHidden } from '../schedule/text.ts';
 import { isDayCode } from './days.ts';
 
 const CLOCK = String.raw`\d{1,2}:\d{2}(?!:)|\d{1,2}\s?[AP]M\b|\d{1,2}\s?-\s?\d{1,2}(?::\d{2}|\s?[AP]M\b)`;
@@ -7,10 +8,10 @@ const GLUED = new RegExp(String.raw`(?<![\w-])([A-Za-z]{1,8})-?(?=${CLOCK})`, 'g
 /** One spelling for the characters that schools and web pages write in many ways */
 export function tidy(text: string): string {
 	return (
-		text
+		stripHidden(text)
 			.normalize('NFKC')
-			// Invisible characters, and dashes of every length
-			.replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, '')
+			// More invisible characters, and dashes of every length
+			.replace(/[\u00ad\u200c\u200d]/g, '')
 			.replace(/[\u2010-\u2015\u2212\u2043]/g, '-')
 			.replace(/[^\S\n]+/g, ' ')
 			.replace(/\b(\d{1,2}) ?: ?(\d{2})(?!\d)/g, '$1:$2')

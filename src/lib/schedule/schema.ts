@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Day, Meeting, SavedState } from './types.ts';
+import type { Day, Meeting, PreviousSchedule, SavedState } from './types.ts';
 
 // Zod speeds itself up with new Function(), which the security policy blocks
 z.config({ jitless: true });
@@ -92,4 +92,9 @@ export const savedStateSchema: z.ZodType<SavedState> = z.strictObject({
 	label: z.string().max(LIMITS.label),
 	unreadCount: z.int().min(0),
 	confirmedKey: z.string().nullable()
+});
+
+export const previousSchema: z.ZodType<PreviousSchedule> = z.strictObject({
+	state: savedStateSchema,
+	opened: z.string()
 });

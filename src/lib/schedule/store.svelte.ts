@@ -2,8 +2,23 @@ import { assignColors } from './colors.ts';
 import { newId } from './id.ts';
 import { contentKey } from './keys.ts';
 import { LIMITS, meetingSchema, savedStateSchema } from './schema.ts';
-import { readSaved, STORAGE_KEY, type DeviceStorage } from './storage.ts';
-import type { Field, Meeting, SavedState, ScheduleStore, StyleName, UnreadLine } from './types.ts';
+import { cleanText } from './text.ts';
+import {
+	PREVIOUS_KEY,
+	readPrevious,
+	readSaved,
+	STORAGE_KEY,
+	type DeviceStorage
+} from './storage.ts';
+import type {
+	Field,
+	Meeting,
+	PreviousSchedule,
+	SavedState,
+	ScheduleStore,
+	StyleName,
+	UnreadLine
+} from './types.ts';
 import { validate } from './validate.ts';
 
 const UNDO_STEPS = 50;
@@ -12,8 +27,9 @@ const FIELDS: readonly Field[] = ['code', 'type', 'days', 'start', 'end', 'room'
 type SavedWork = Pick<SavedState, 'meetings' | 'colors' | 'unreadCount' | 'confirmedKey'>;
 /** What undo brings back. The unread lines are here too, but save() leaves them out. */
 type Work = SavedWork & { unread: readonly UnreadLine[] };
-/** The label is only kept for steps that replace everything, so other undos leave it alone */
-type Step = Work & { label?: string };
+/** These are only kept for steps that change them, so other undos leave them alone */
+type Extras = { label?: string; style?: StyleName; previous?: PreviousSchedule | null };
+type Step = { work: Work; extras: Extras };
 
 const EMPTY: Work = { meetings: [], colors: {}, unreadCount: 0, confirmedKey: null, unread: [] };
 
@@ -38,10 +54,10 @@ const same = (a: unknown, b: unknown) =>
 function changed(m: Meeting, change: Parameters<ScheduleStore['update']>[1]): Meeting {
 	const next: Meeting = { ...m };
 
-	if (change.code !== undefined) next.code = change.code.trim();
+	if (change.code !== undefined) next.code = cleanText(change.code);
 	for (const field of ['name', 'room'] as const) {
 		if (!(field in change)) continue;
-		const text = change[field]?.trim();
+		const text = cleanText(change[field] ?? '');
 		if (text) next[field] = text;
 		else delete next[field];
 	}
@@ -83,9 +99,11 @@ function remainingFlags(before: Meeting, after: Meeting, noSetTime: boolean): Me
 
 export function createScheduleStore(storage: DeviceStorage | null): ScheduleStore {
 	let loaded: SavedState | null = null;
+	let kept: PreviousSchedule | null = null;
 	let readable = storage !== null;
 	try {
 		loaded = readSaved(storage?.getItem(STORAGE_KEY) ?? null);
+		kept = readPrevious(storage?.getItem(PREVIOUS_KEY) ?? null);
 	} catch {
 		readable = false;
 	}
@@ -94,6 +112,7 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 	let work = $state.raw<Work>(loaded ? workOf(loaded) : EMPTY);
 	let style = $state.raw<StyleName>(loaded?.style ?? 'minimal');
 	let label = $state.raw(loaded?.label ?? '');
+	let previous = $state.raw(kept);
 	let steps = $state.raw<readonly Step[]>([]);
 	let savedOnDevice = $state.raw(readable);
 
@@ -101,28 +120,61 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 	const canConfirm = $derived(work.meetings.length > 0 && !issues.some((issue) => issue.blocks));
 	const confirmed = $derived(canConfirm && work.confirmedKey === contentKey(work.meetings));
 
-	function write(action: (target: DeviceStorage) => void) {
-		if (!storage) return;
+	// A shared copy the student has not changed can be opened from its link again
+	const untouched = $derived(previous?.opened === contentKey(work.meetings));
+	const losesPrevious = $derived(previous !== null && work.meetings.length > 0 && !untouched);
+
+	function write(action: (target: DeviceStorage) => void): boolean {
+		if (!storage) return false;
 		try {
 			action(storage);
-			savedOnDevice = true;
+			return true;
 		} catch {
-			savedOnDevice = false;
+			return false;
 		}
 	}
 
-	function save() {
+	function current(): SavedState {
 		const { meetings, colors, unreadCount, confirmedKey } = work;
-		const state = { version: 1, meetings, colors, style, label, unreadCount, confirmedKey };
-		write((target) => {
-			// Anything that fails the check would be thrown away on the next visit
-			target.setItem(STORAGE_KEY, JSON.stringify(savedStateSchema.parse(state)));
-		});
+		return { version: 1, meetings, colors, style, label, unreadCount, confirmedKey };
 	}
 
-	function remember(withLabel = false) {
-		const step: Step = withLabel ? { ...work, label } : work;
-		steps = [...steps, step].slice(-UNDO_STEPS);
+	/** The previous schedule on the device is not the one in `previous` yet */
+	let previousPending = false;
+
+	function writePrevious(): boolean {
+		const done = write((target) => {
+			if (previous) target.setItem(PREVIOUS_KEY, JSON.stringify(previous));
+			else target.removeItem(PREVIOUS_KEY);
+		});
+		if (done) previousPending = false;
+		return done;
+	}
+
+	/**
+	 * Saves the schedule and the previous one in an order that never leaves the device without
+	 * either, even if saving fails halfway: a new backup goes first, and an old one is removed last.
+	 */
+	function save(cleared = false) {
+		savedOnDevice =
+			(!previousPending || !previous || writePrevious()) &&
+			write((target) => {
+				if (cleared) target.removeItem(STORAGE_KEY);
+				// Anything that fails the check would be thrown away on the next visit
+				else target.setItem(STORAGE_KEY, JSON.stringify(savedStateSchema.parse(current())));
+			}) &&
+			(!previousPending || writePrevious());
+	}
+
+	/** Has to be followed by save() */
+	function setPrevious(next: PreviousSchedule | null) {
+		if (next === previous) return;
+		previous = next;
+		previousPending = true;
+	}
+
+	function remember(extras: Extras = {}) {
+		steps = [...steps, { work, extras }].slice(-UNDO_STEPS);
 	}
 
 	function commit(next: Partial<Work>) {
@@ -193,6 +245,12 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 		},
 		get canUndo() {
 			return steps.length > 0;
+		},
+		get previous() {
+			return previous?.state ?? null;
+		},
+		get losesPrevious() {
+			return losesPrevious;
 		},
 		get savedOnDevice() {
 			return savedOnDevice;
@@ -278,9 +336,11 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 			const step = steps.at(-1);
 			if (!step) return;
 			steps = steps.slice(0, -1);
-			const { label: oldLabel, ...previous } = step;
-			work = previous;
-			label = oldLabel ?? label;
+			const { extras } = step;
+			work = step.work;
+			label = extras.label ?? label;
+			style = extras.style ?? style;
+			if (extras.previous !== undefined) setPrevious(extras.previous);
 			save();
 		},
 
@@ -291,19 +351,49 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 		},
 
 		setLabel(text) {
-			const next = text.trim();
+			const next = cleanText(text);
 			if (next === label || next.length > LIMITS.label) return;
 			label = next;
 			save();
 		},
 
+		openShared(shared) {
+			const opened = contentKey(shared.meetings);
+			const state = work.meetings.length && !(previous && untouched) ? current() : previous?.state;
+			remember({ label, style, previous });
+			setPrevious(state ? { state, opened } : null);
+			const { meetings, colors } = shared;
+			work = { ...EMPTY, meetings, colors: assignColors(colors, meetings) };
+			({ label, style } = shared);
+			save();
+		},
+
+		restorePrevious() {
+			if (!previous) return;
+			const { state } = previous;
+			remember({ label, style, previous });
+			// A shared copy the student has worked on trades places. No link matches '', so what comes
+			// back now counts as the student's own.
+			setPrevious(losesPrevious ? { state: current(), opened: '' } : null);
+			work = workOf(state);
+			({ label, style } = state);
+			save();
+		},
+
+		dropPrevious() {
+			if (!previous) return;
+			remember({ previous });
+			setPrevious(null);
+			save();
+		},
+
 		clear() {
 			if (label || !same(work, EMPTY)) {
-				remember(true);
+				remember({ label });
 				work = EMPTY;
 				label = '';
 			}
-			write((target) => target.removeItem(STORAGE_KEY));
+			save(true);
 		},
 
 		syncFrom(raw) {
@@ -312,11 +402,18 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 			const next = other ? workOf(other) : EMPTY;
 			// A change of style or title alone is not worth an undo step
 			if (!same(next, { ...work, unread: [] })) {
-				remember(true);
+				// The other tab may have restored the previous schedule, and Undo here has to keep it
+				remember({ label, style, previous });
 				work = next;
 			}
 			label = other?.label ?? '';
 			style = other?.style ?? style;
+		},
+
+		syncPrevious(raw) {
+			const other = readPrevious(raw);
+			if (!same(other, previous)) previous = other;
+			previousPending = false;
 		}
 	};
 }

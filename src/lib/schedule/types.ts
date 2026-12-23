@@ -101,6 +101,13 @@ export interface SavedState {
 	confirmedKey: string | null;
 }
 
+/** The schedule that was here before a shared one was opened. Kept on the device, one at a time. */
+export interface PreviousSchedule {
+	state: SavedState;
+	/** contentKey() of the shared schedule, to tell whether the student has changed it since */
+	opened: string;
+}
+
 /** What the screens may read and do. The store is the only place that changes the schedule. */
 export interface ScheduleStore {
 	readonly meetings: readonly Meeting[];
@@ -116,6 +123,10 @@ export interface ScheduleStore {
 	/** The list is the one the student confirmed, and nothing blocks. Unlocks saving and sharing. */
 	readonly confirmed: boolean;
 	readonly canUndo: boolean;
+	/** What restorePrevious() would bring back */
+	readonly previous: SavedState | null;
+	/** Opening a shared schedule now would push out the one in `previous` */
+	readonly losesPrevious: boolean;
 	/** false when the browser refuses to keep data */
 	readonly savedOnDevice: boolean;
 
@@ -136,8 +147,15 @@ export interface ScheduleStore {
 	undo(): void;
 	setStyle(style: StyleName): void;
 	setLabel(label: string): void;
+	/** Opens a shared schedule as the student's own copy, unconfirmed, and keeps what was here */
+	openShared(shared: Pick<SavedState, 'meetings' | 'colors' | 'style' | 'label'>): void;
+	/** What is here now becomes the previous one if the student has worked on it, and goes if not */
+	restorePrevious(): void;
+	dropPrevious(): void;
 	/** Empties the list and removes the saved copy. Can be undone until the page closes. */
 	clear(): void;
 	/** Another tab saved this, or null if it cleared. Taken as one undo step, so nothing is lost. */
 	syncFrom(raw: string | null): void;
+	/** The same for the previous schedule, which is saved apart */
+	syncPrevious(raw: string | null): void;
 }

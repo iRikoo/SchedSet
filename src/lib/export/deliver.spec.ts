@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canShareFile, shareFile } from './deliver.ts';
+import { canShareFile, copyText, shareFile, shareLink } from './deliver.ts';
 
 const file = new File(['x'], 'schedule-wallpaper.png', { type: 'image/png' });
 afterEach(() => vi.unstubAllGlobals());
@@ -36,4 +36,20 @@ describe('shareFile', () => {
 		vi.stubGlobal('navigator', { share: () => Promise.reject(new DOMException('no', name)) });
 		expect(await shareFile(file)).toBe(result);
 	});
+});
+
+it('shares a link by itself', async () => {
+	const share = vi.fn(async () => {});
+	vi.stubGlobal('navigator', { share });
+	expect(await shareLink('https://example.com/#s=1')).toBe('shared');
+	expect(share).toHaveBeenCalledWith({ url: 'https://example.com/#s=1' });
+});
+
+it('says whether copying worked', async () => {
+	vi.stubGlobal('navigator', {});
+	expect(await copyText('x')).toBe(false);
+	const writeText = vi.fn(async () => {});
+	vi.stubGlobal('navigator', { clipboard: { writeText } });
+	expect(await copyText('x')).toBe(true);
+	expect(writeText).toHaveBeenCalledWith('x');
 });

@@ -5,6 +5,7 @@
 	import { A4 } from '#lib/render/targets.ts';
 	import type { ScheduleStore } from '#lib/schedule/types.ts';
 	import FileCard, { type Progress } from './FileCard.svelte';
+	import LinkCard from './LinkCard.svelte';
 
 	interface Props {
 		store: ScheduleStore;
@@ -113,8 +114,8 @@
 		<div class="held">
 			<h3>A4 page to print</h3>
 			<p>
-				{place.app} can't save this one. Open this page in your own browser to make it. You would need
-				to add your classes again there.
+				{place.app} can't save this one. Copy the section link and open it in your own browser to make
+				it there.
 			</p>
 		</div>
 	{:else}
@@ -139,6 +140,7 @@
 			onmake={makePage}
 		/>
 	{/if}
+	<LinkCard {store} why="{uid}-why" />
 </div>
 
 <style>

@@ -258,7 +258,7 @@ test.describe('inside Messenger', () => {
 		await expect(page.getByRole('heading', { name: 'You are inside Messenger' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Open in your browser' })).toBeVisible();
 		await addClass(page, one);
-		await expect(page.getByText('will not move to your browser')).toBeVisible();
+		await expect(page.getByText('Your classes go with you.')).toBeVisible();
 		await confirm(page).click();
 		const picture = page.getByRole('img', { name: 'Your finished wallpaper' });
 		await expect(picture).toHaveAttribute('src', /^data:image\/png/);

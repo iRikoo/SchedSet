@@ -5,9 +5,11 @@
 	import InAppNotice from '#lib/components/InAppNotice.svelte';
 	import Preview from '#lib/components/Preview.svelte';
 	import SaveStep from '#lib/components/SaveStep.svelte';
+	import SharedSchedule from '#lib/components/SharedSchedule.svelte';
 	import { createPictureOptions, type PictureOptions } from '#lib/export/options.svelte.ts';
 	import { readPlace, type Place } from '#lib/export/place.ts';
-	import { browserStorage, STORAGE_KEY } from '#lib/schedule/storage.ts';
+	import { holdPlaces } from '#lib/motion.ts';
+	import { browserStorage, PREVIOUS_KEY, STORAGE_KEY } from '#lib/schedule/storage.ts';
 	import { createScheduleStore } from '#lib/schedule/store.svelte.ts';
 	import type { ScheduleStore } from '#lib/schedule/types.ts';
 	import { site } from '#lib/site.ts';
@@ -32,6 +34,13 @@
 		saveHeading?.scrollIntoView();
 	}
 
+	let classesSection: HTMLElement | undefined = $state();
+	let classesHeading: HTMLElement | undefined = $state();
+	/** Someone who followed a link comes for the classes. Inside an app, the notice above goes first. */
+	function goToClasses() {
+		if (!tool?.place.app) classesHeading?.scrollIntoView();
+	}
+
 	// Taller than most screens, so it scrolls until its end shows and stays there
 	let screenHeight = $state(0);
 	let previewHeight = $state(0);
@@ -40,6 +49,7 @@
 	/** The page is open twice: take what the other tab saved, or the next save here would erase it */
 	function onstorage(event: StorageEvent) {
 		if (event.key === STORAGE_KEY || event.key === null) store?.syncFrom(event.newValue);
+		if (event.key === PREVIOUS_KEY || event.key === null) store?.syncPrevious(event.newValue);
 	}
 
 	/** A page that was asleep, or that Back brought back, may have missed what another tab saved */
@@ -47,7 +57,9 @@
 		// When saving fails, what is on screen is newer than what is on the device
 		if (document.hidden || !store?.savedOnDevice) return;
 		const storage = browserStorage();
-		if (storage) store.syncFrom(storage.getItem(STORAGE_KEY));
+		if (!storage) return;
+		store.syncFrom(storage.getItem(STORAGE_KEY));
+		store.syncPrevious(storage.getItem(PREVIOUS_KEY));
 	}
 </script>
 
@@ -66,18 +78,24 @@
 	</section>
 
 	{#if tool}
-		<InAppNotice place={tool.place} started={tool.store.meetings.length > 0} />
+		<InAppNotice place={tool.place} store={tool.store} />
 	{/if}
 
 	<div class="work">
-		<section aria-labelledby="classes">
+		<section aria-labelledby="classes" bind:this={classesSection}>
 			<div class="heading">
-				<h2 id="classes">Your classes</h2>
+				<h2 id="classes" tabindex="-1" bind:this={classesHeading}>Your classes</h2>
 				{#if store?.meetings.length}
 					<p>{store.meetings.length === 1 ? '1 class' : `${store.meetings.length} classes`}</p>
 				{/if}
 			</div>
 			{#if tool}
+				<SharedSchedule
+					store={tool.store}
+					onshow={goToClasses}
+					ondone={() => classesHeading?.focus({ preventScroll: true })}
+					hold={() => holdPlaces(classesSection)}
+				/>
 				<ClassList store={tool.store} />
 				<ConfirmStep store={tool.store} ongotosave={goToSave} />
 			{:else}
@@ -146,6 +164,7 @@
 	}
 
 	/* Not under the bar that stays at the top */
+	#classes,
 	#save {
 		scroll-margin-top: 100px;
 	}

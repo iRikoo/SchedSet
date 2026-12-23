@@ -1,37 +1,50 @@
 <script lang="ts">
 	import { browserLink, type Place } from '#lib/export/place.ts';
+	import type { ScheduleStore } from '#lib/schedule/types.ts';
+	import { encodeShare } from '#lib/share/link.ts';
 
-	let { place, started }: { place: Place; started: boolean } = $props();
+	let { place, store }: { place: Place; store: ScheduleStore } = $props();
 
 	const browser = $derived(place.os === 'ios' ? 'Safari' : 'your browser');
-	const link = $derived(browserLink(place.os, location.href));
+	const started = $derived(store.meetings.length > 0);
+	// Only a schedule with nothing left to fix can go into a link
+	const data = $derived(place.app && store.canConfirm ? encodeShare(store) : null);
+	const link = $derived(browserLink(place.os, location.href, data));
 </script>
 
 {#if place.app}
 	<aside aria-labelledby="in-app">
 		<h2 id="in-app">You are inside {place.app}</h2>
 		<p>
-			{#if started}
-				The classes you added here will not move to {browser}. You can stay and save the wallpaper
-				below, but not the PDF.
-			{:else}
+			{#if !started}
 				Open this page in {browser} before you start. {place.app} can only save the wallpaper, not the
 				PDF.
+			{:else if !store.canConfirm && place.os !== 'other'}
+				To move to {browser}, first finish what is marked on your classes. Then they can go with
+				you.
+			{:else if data && link}
+				Open {browser} to save everything, including the PDF. Your classes go with you.
+			{:else}
+				Your classes will not move to {browser} by themselves. You can stay and save the wallpaper below,
+				but not the PDF.
 			{/if}
 		</p>
-		{#if link}
-			<button
-				type="button"
-				class={['d-btn', !started && 'd-btn-primary']}
-				onclick={() => (location.href = link)}
-			>
+		{#if link && (!started || data)}
+			<button type="button" class="d-btn d-btn-primary" onclick={() => (location.href = link)}>
 				Open in {browser}
 			</button>
 		{/if}
-		<p class="steps">
-			{link ? 'If the button does nothing, open' : 'Open'} the menu in the corner of this screen and choose
-			the option to open the page in {browser}.
-		</p>
+		{#if !started}
+			<p class="steps">
+				{link ? 'If the button does nothing, open' : 'Open'} the menu in the corner of this screen and
+				choose the option to open the page in {browser}.
+			</p>
+		{:else if data}
+			<p class="steps">
+				{link ? 'If the button does nothing, confirm' : 'Or confirm'} your schedule, copy the section
+				link under Save, and paste it in {browser}.
+			</p>
+		{/if}
 	</aside>
 {/if}
 

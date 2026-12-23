@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { twelveSubjects } from './fixtures.ts';
-import { STORAGE_KEY, type DeviceStorage } from './storage.ts';
+import { PREVIOUS_KEY, STORAGE_KEY, type DeviceStorage } from './storage.ts';
 import { createScheduleStore } from './store.svelte.ts';
 import type { Meeting, ReadFlag, SavedState, ScheduleStore, UnreadLine } from './types.ts';
 
@@ -613,5 +613,225 @@ describe('syncFrom', () => {
 		expect(storage.data.has(STORAGE_KEY)).toBe(true);
 		store.undo();
 		expect(store.meetings).toHaveLength(1);
+	});
+});
+
+it('stores text without hidden characters', () => {
+	const { store } = withClass();
+	store.update('a', { code: 'IT\t302\u200b', name: 'Net\u0007work', room: '\u200b' });
+	expect(first(store)).toMatchObject({ code: 'IT 302', name: 'Network' });
+	expect(first(store).room).toBeUndefined();
+	store.setLabel(' BSIT\u200b 3A ');
+	expect(store.label).toBe('BSIT 3A');
+});
+
+describe('shared schedules', () => {
+	const shared = (code: string) => ({
+		meetings: [make({ id: code, code })],
+		colors: { [code.replace(' ', '')]: 7 },
+		style: 'dark' as const,
+		label: 'Theirs'
+	});
+	const code = (store: ScheduleStore) => store.meetings[0]?.code;
+
+	function withMine() {
+		const { store, storage } = withClass();
+		store.setLabel('Mine');
+		store.confirm();
+		return { store, storage };
+	}
+
+	it('opens as an own copy, unconfirmed, with its colors, style and title', () => {
+		const storage = fakeStorage();
+		const store = createScheduleStore(storage);
+		store.openShared(shared('GE 5'));
+		expect(store).toMatchObject({ colors: { GE5: 7 }, style: 'dark', label: 'Theirs' });
+		expect(store.confirmed).toBe(false);
+		expect(store.canConfirm).toBe(true);
+		expect(store.previous).toBeNull();
+		expect(createScheduleStore(storage).meetings).toEqual(store.meetings);
+	});
+
+	it('keeps what was here, and brings all of it back after a refresh', () => {
+		const { store, storage } = withMine();
+		store.openShared(shared('GE 5'));
+		const later = createScheduleStore(storage);
+		expect(code(later)).toBe('GE 5');
+		expect(later.previous!.label).toBe('Mine');
+		later.restorePrevious();
+		expect(code(later)).toBe('IT 301');
+		expect(later).toMatchObject({ label: 'Mine', style: 'minimal', confirmed: true });
+		expect(later.previous).toBeNull();
+		expect(storage.data.has(PREVIOUS_KEY)).toBe(false);
+	});
+
+	it('undoes opening, restoring and deleting in one step each', () => {
+		const { store, storage } = withMine();
+		store.openShared(shared('GE 5'));
+		store.restorePrevious();
+		store.undo();
+		expect(code(store)).toBe('GE 5');
+		expect(store.label).toBe('Theirs');
+		expect(store.previous!.label).toBe('Mine');
+		store.dropPrevious();
+		expect(storage.data.has(PREVIOUS_KEY)).toBe(false);
+		store.undo();
+		expect(storage.data.has(PREVIOUS_KEY)).toBe(true);
+		store.undo();
+		expect(code(store)).toBe('IT 301');
+		expect(store).toMatchObject({ label: 'Mine', style: 'minimal', previous: null });
+		expect(storage.data.has(PREVIOUS_KEY)).toBe(false);
+	});
+
+	it('keeps the own schedule when a second link is opened', () => {
+		const { store } = withMine();
+		store.openShared(shared('GE 5'));
+		expect(store.losesPrevious).toBe(false);
+		store.openShared(shared('GE 6'));
+		expect(store.previous!.label).toBe('Mine');
+	});
+
+	it('says when a second link would push it out, because the first copy was changed', () => {
+		const { store } = withMine();
+		store.openShared(shared('GE 5'));
+		store.update('GE 5', { room: 'R1' });
+		expect(store.losesPrevious).toBe(true);
+		store.openShared(shared('GE 6'));
+		expect(store.previous!.meetings[0]!.room).toBe('R1');
+	});
+
+	it('keeps the previous schedule when the list was cleared', () => {
+		const { store } = withMine();
+		store.openShared(shared('GE 5'));
+		store.clear();
+		expect(store.losesPrevious).toBe(false);
+		store.openShared(shared('GE 6'));
+		expect(store.previous!.label).toBe('Mine');
+	});
+
+	it('works without storage, and ignores a damaged backup', () => {
+		const { store, storage } = withMine();
+		storage.failing = true;
+		store.openShared(shared('GE 5'));
+		expect(store.savedOnDevice).toBe(false);
+		store.restorePrevious();
+		expect(code(store)).toBe('IT 301');
+
+		const broken = fakeStorage();
+		broken.data.set(PREVIOUS_KEY, '{"state":{}}');
+		expect(createScheduleStore(broken).previous).toBeNull();
+	});
+
+	it('never deletes the backup when the restored schedule could not be saved', () => {
+		const { store, storage } = withMine();
+		store.openShared(shared('GE 5'));
+		storage.setItem = () => {
+			throw new Error('QuotaExceededError');
+		};
+		store.restorePrevious();
+		expect(code(store)).toBe('IT 301');
+		expect(store.savedOnDevice).toBe(false);
+		expect(storage.data.has(PREVIOUS_KEY)).toBe(true);
+	});
+
+	it('leaves the saved schedule alone when there was no room for the backup', () => {
+		const { store, storage } = withMine();
+		const write = storage.setItem;
+		storage.setItem = function (key, value) {
+			if (key === PREVIOUS_KEY) throw new Error('QuotaExceededError');
+			write.call(this, key, value);
+		};
+		store.openShared(shared('GE 5'));
+		expect(code(store)).toBe('GE 5');
+		expect(store.savedOnDevice).toBe(false);
+		expect(saved(storage).label).toBe('Mine');
+		// Nothing done after that may write over it either
+		store.confirm();
+		store.setStyle('minimal');
+		store.clear();
+		expect(store.savedOnDevice).toBe(false);
+		expect(createScheduleStore(storage).label).toBe('Mine');
+		// Once there is room again, both are saved
+		storage.setItem = write;
+		store.undo();
+		expect(store.savedOnDevice).toBe(true);
+		const later = createScheduleStore(storage);
+		expect(code(later)).toBe('GE 5');
+		expect(later.previous!.label).toBe('Mine');
+	});
+
+	/** What a refresh would find of the student's own schedule */
+	const kept = (storage: ReturnType<typeof fakeStorage>) => {
+		const later = createScheduleStore(storage);
+		return [later.label, later.previous?.label].includes('Mine');
+	};
+	const failFor = (storage: ReturnType<typeof fakeStorage>, ...keys: string[]) => {
+		const write = storage.setItem;
+		storage.setItem = function (key, value) {
+			if (keys.includes(key)) throw new Error('QuotaExceededError');
+			write.call(this, key, value);
+		};
+	};
+
+	it('never loses the own schedule when Undo can only save halfway', () => {
+		const opened = withMine();
+		opened.store.openShared(shared('GE 5'));
+		failFor(opened.storage, STORAGE_KEY);
+		opened.store.undo();
+		expect(opened.store.savedOnDevice).toBe(false);
+		expect(kept(opened.storage)).toBe(true);
+
+		const restored = withMine();
+		restored.store.openShared(shared('GE 5'));
+		restored.store.restorePrevious();
+		failFor(restored.storage, PREVIOUS_KEY);
+		restored.store.undo();
+		expect(restored.store.savedOnDevice).toBe(false);
+		expect(kept(restored.storage)).toBe(true);
+	});
+
+	it('does not say all is saved when only the backup could be removed', () => {
+		const { store, storage } = withMine();
+		failFor(storage, STORAGE_KEY, PREVIOUS_KEY);
+		store.openShared(shared('GE 5'));
+		store.dropPrevious();
+		expect(store.savedOnDevice).toBe(false);
+	});
+
+	it('trades places with a shared copy that was worked on', () => {
+		const { store } = withMine();
+		store.openShared(shared('GE 5'));
+		store.update('GE 5', { room: 'R1' });
+		store.restorePrevious();
+		expect(code(store)).toBe('IT 301');
+		expect(store.previous!.meetings[0]).toMatchObject({ code: 'GE 5', room: 'R1' });
+		// The own schedule is not taken for an unchanged copy, so the next link keeps it
+		expect(store.losesPrevious).toBe(true);
+		store.openShared(shared('GE 6'));
+		expect(store.previous!.label).toBe('Mine');
+	});
+
+	it('keeps the own schedule when Undo follows a restore in another tab', () => {
+		const { store: one, storage } = withMine();
+		one.openShared(shared('GE 5'));
+		const two = createScheduleStore(storage);
+		one.restorePrevious();
+		two.syncFrom(storage.data.get(STORAGE_KEY)!);
+		two.syncPrevious(storage.data.get(PREVIOUS_KEY) ?? null);
+		expect(two).toMatchObject({ label: 'Mine', previous: null });
+		two.undo();
+		expect(code(two)).toBe('GE 5');
+		expect(two.previous!.label).toBe('Mine');
+		expect(kept(storage)).toBe(true);
+	});
+
+	it('takes what another tab did with the previous schedule', () => {
+		const { store, storage } = withMine();
+		store.openShared(shared('GE 5'));
+		const raw = storage.data.get(PREVIOUS_KEY)!;
+		store.syncPrevious(null);
+		expect(store.previous).toBeNull();
+		store.syncPrevious(raw);
+		expect(store.previous!.label).toBe('Mine');
 	});
 });

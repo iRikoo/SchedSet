@@ -8,15 +8,30 @@ export function canShareFile(file: File): boolean {
 }
 
 /** Has to be called straight from a tap, or phones refuse to open the menu */
-export async function shareFile(file: File): Promise<'shared' | 'cancelled' | 'failed'> {
+async function share(data: ShareData): Promise<'shared' | 'cancelled' | 'failed'> {
 	try {
-		// The file alone. With text beside it, iPhones may leave out "Save Image".
-		await navigator.share({ files: [file] });
+		await navigator.share(data);
 		return 'shared';
 	} catch (error) {
 		// InvalidStateError: the menu is already open from an earlier tap
 		const name = error instanceof Error || error instanceof DOMException ? error.name : '';
 		return name === 'AbortError' || name === 'InvalidStateError' ? 'cancelled' : 'failed';
+	}
+}
+
+// The file alone. With text beside it, iPhones may leave out "Save Image".
+export const shareFile = (file: File) => share({ files: [file] });
+
+export const canShareLink = () => typeof navigator.share === 'function';
+export const shareLink = (url: string) => share({ url });
+
+/** false when the browser does not allow it, which apps with their own browser often don't */
+export async function copyText(text: string): Promise<boolean> {
+	try {
+		await navigator.clipboard.writeText(text);
+		return true;
+	} catch {
+		return false;
 	}
 }
 

@@ -190,7 +190,8 @@ test('questions and unread lines fit a 320 px phone', async ({ page }) => {
 	const heights = await page
 		.locator('main button:visible')
 		.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
-	expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+	// The browser may measure 44 as 43.9999
+	expect(Math.round(Math.min(...heights) * 100) / 100).toBeGreaterThanOrEqual(44);
 	const size = await page.evaluate(() => {
 		document
 			.querySelectorAll('button')

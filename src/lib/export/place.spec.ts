@@ -53,6 +53,15 @@ describe('browserLink', () => {
 		expect(browserLink('ios', address)).toBe('x-safari-https://example.com/');
 	});
 
+	it('carries the classes when it is given them', () => {
+		expect(browserLink('android', address, 's=1.ab.cd')).toBe(
+			'intent://example.com/#s=1.ab.cd#Intent;scheme=https;end'
+		);
+		expect(browserLink('ios', address, 's=1.ab.cd')).toBe(
+			'x-safari-https://example.com/#s=1.ab.cd'
+		);
+	});
+
 	it('has nothing to offer on a computer', () => {
 		expect(browserLink('other', address)).toBeNull();
 	});

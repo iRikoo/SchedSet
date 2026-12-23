@@ -115,6 +115,7 @@
 		border-radius: var(--radius-box);
 		background: var(--card-bg);
 		box-shadow: var(--shadow-card);
+		--d-btn-color: var(--btn-on-card);
 	}
 
 	h3 {

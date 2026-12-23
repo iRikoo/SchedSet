@@ -161,6 +161,11 @@
 	transition-property: color, background-color, border-color, box-shadow, transform, scale;
 }
 
+/* A plain button would have the color of the dialog itself in dark mode */
+dialog {
+	--d-btn-color: var(--btn-on-card);
+}
+
 /* The raised pill that slides to the picked option. Takes --i, the option's place, and --n, how many. */
 .slide-thumb {
 	position: absolute;

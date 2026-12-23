@@ -18,13 +18,18 @@ export function readPlace(userAgent: string, touchPoints: number): Place {
 }
 
 /**
- * A link that leaves the app for the phone's own browser. Carries the page's address and nothing
- * else, so the classes stay behind.
+ * A link that leaves the app for the phone's own browser. `data` is what encodeShare() made of the
+ * classes. Without it only the page's address goes, and the classes stay behind.
  */
-export function browserLink(os: Place['os'], address: string): string | null {
+export function browserLink(
+	os: Place['os'],
+	address: string,
+	data: string | null = null
+): string | null {
 	const { protocol, host, pathname } = new URL(address);
 	const scheme = protocol.slice(0, -1);
-	if (os === 'android') return `intent://${host}${pathname}#Intent;scheme=${scheme};end`;
-	if (os === 'ios') return `x-safari-${scheme}://${host}${pathname}`;
+	const page = `${host}${pathname}${data ? `#${data}` : ''}`;
+	if (os === 'android') return `intent://${page}#Intent;scheme=${scheme};end`;
+	if (os === 'ios') return `x-safari-${scheme}://${page}`;
 	return null;
 }
