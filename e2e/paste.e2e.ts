@@ -29,6 +29,21 @@ test('a clear schedule is read, confirmed and ready to save', async ({ page }) =
 	expect(errors).toEqual([]);
 });
 
+test('classes typed under each day are read', async ({ page }) => {
+	await page.goto('/');
+	await paste(
+		page,
+		'SCHEDULE 2nd SEM BSIT 2A\nMonday\nHCI - 9:30am to 11:30am (Mac Lab)\n\nTuesday\nIT 12 - 9:30am to 11:30am (JPL 207)'
+	);
+	await expect(page.getByText('2 classes read.')).toBeFocused();
+	expect((await saved(page)).meetings).toMatchObject([
+		{ code: 'HCI', days: [0], start: 570, end: 690, room: 'Mac Lab' },
+		{ code: 'IT 12', days: [1], start: 570, end: 690, room: 'JPL 207' }
+	]);
+	await confirm(page).click();
+	await expect(page.getByText('Confirmed.')).toBeVisible();
+});
+
 test('AM and PM are asked once for the mornings and once for the afternoons', async ({ page }) => {
 	await page.goto('/');
 	await paste(page, 'IT 1 M 7:30-9:00\nIT 2 T 9:00-10:30\nIT 3 W 1:00-2:30\nIT 4 F 3:00-4:30');

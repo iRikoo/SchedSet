@@ -3,6 +3,7 @@ import { LIMITS } from '../schedule/schema.ts';
 import type { Meeting, ParseResult, ReadFlag, UnreadLine } from '../schedule/types.ts';
 import { isHeaderText, readHeader, type Column } from './columns.ts';
 import { readDays } from './days.ts';
+import { findHeadings, readUnderDay, type Heading } from './headings.ts';
 import {
 	daysBefore,
 	pairUp,
@@ -38,7 +39,7 @@ const IGNORED =
 
 /** Words before a number that make it something other than a subject code */
 const NOT_CODE =
-	/^(?:page|section|sec|block|year|yr|room|rm|bldg|building|units?|total|sem|semester|term|week|no|number|id|student|slots?|php|tel|date|age|lec|lab|lecture|laboratory|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec|january|february|march|april|august|september|october|november|december)\b/i;
+	/^(?:schedules?|scheds?|page|section|sec|block|year|yr|room|rm|bldg|building|units?|total|sem|semester|term|week|no|number|id|student|slots?|php|tel|date|age|lec|lab|lecture|laboratory|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec|january|february|march|april|august|september|october|november|december)\b/i;
 const CODE =
 	/^(?:\d{1,6}[.)]? +)?((?:[A-Za-z]{2,10}|[A-Z])(?:[ -][A-Z]{1,8})?[ -]?\d{1,5}[A-Za-z]{0,3}(?:[-.]\d{1,2})?)(?=[\s,:;(/-]|$)/;
 const SECTION_START = /^BS[A-Z]{1,5}[ -]?[1-6](?!\d)/i;
@@ -89,6 +90,42 @@ function rowFromText(cells: readonly string[], ctx: DocContext): Row {
 	const name = nameFrom(usable ?? found.rest);
 	const meetings = type ? read.meetings.map((m) => ({ type, ...m })) : read.meetings;
 	return { code: found.code, name, meetings, other: false };
+}
+
+/** A row under a day heading. Whatever names the class is its code, with or without a number. */
+function rowUnderDay(cells: readonly string[], heading: Heading, ctx: DocContext): Row | null {
+	const codeAt = (text: string) => takeCode(text)?.code ?? null;
+	const read = readUnderDay(cells.filter(Boolean).join('  '), heading, codeAt, ctx);
+	if (!read) return null;
+	const type = typeIn(read.label);
+	const meetings = type ? read.meetings.map((m) => ({ type, ...m })) : read.meetings;
+	const found = takeCode(read.label);
+	if (found) return { code: found.code, name: nameFrom(found.rest), meetings, other: false };
+	const plain = read.label
+		.replace(new RegExp(TYPE.source, 'gi'), ' ')
+		.replace(/[\s\-:,;|()]+$/, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+	const label = plain || read.label;
+	if (!letters(label)) return { code: null, name: '', meetings, other: false };
+	if (label.length > LIMITS.code) return { code: null, name: label, meetings, other: true };
+	return { code: label, name: '', meetings, other: false };
+}
+
+/** Gives the day of the heading to meetings that have none of their own */
+function fillDays(
+	meetings: readonly RowMeeting[],
+	heading: Heading,
+	ctx: DocContext
+): RowMeeting[] {
+	const read = heading ? readDays(heading, ctx) : null;
+	return meetings.map((meeting) => {
+		if (!read || meeting.days || meeting.noSetTime) return meeting;
+		// Something was written there, and it could not be read
+		if (meeting.flags.some((flag) => flag.field === 'days' && flag.raw)) return meeting;
+		const flags = meeting.flags.filter((flag) => flag.field !== 'days');
+		return { ...meeting, days: read.days, flags: [...read.flags, ...flags] };
+	});
 }
 
 const isBlank = (text: string) => /^[\s-]*$/.test(text);
@@ -326,6 +363,8 @@ export function parseSchedule(
 	const result: ParseResult = { meetings: [], leftovers: [], ignoredCount: 0, layout: 'none' };
 	if (isGrid(lines)) return { ...result, layout: 'grid' };
 	const ctx = contextOf(lines);
+	const headings = findHeadings(lines, (text) => takeCode(text) !== null, ctx);
+	let heading: Heading | null = null;
 
 	const leave = (text: string, reason: UnreadLine['reason'], drafts: Draft[] = []) => {
 		result.leftovers.push({ text, reason, drafts });
@@ -362,14 +401,22 @@ export function parseSchedule(
 		return classes;
 	};
 
-	for (const { cells, columns, header } of lines) {
+	for (const [i, { cells, columns, header }] of lines.entries()) {
 		if (header) continue;
+		if (headings.has(i)) {
+			heading = headings.get(i)!;
+			above = null;
+			continue;
+		}
 		const text = cells
 			.filter(Boolean)
 			.join('  ')
 			.replace(/\s*\n\s*/g, ' / ');
 		if (!text) continue;
-		const row = columns ? rowFromColumns(cells, columns, ctx) : rowFromText(cells, ctx);
+		const row = columns
+			? rowFromColumns(cells, columns, ctx)
+			: (heading !== null && rowUnderDay(cells, heading, ctx)) || rowFromText(cells, ctx);
+		if (heading !== null) row.meetings = fillDays(row.meetings, heading, ctx);
 
 		if (IGNORED.test(text) && !row.meetings.some((m) => m.days && m.start !== null)) {
 			giveUp();
@@ -392,7 +439,7 @@ export function parseSchedule(
 			leave(
 				text,
 				'time-no-code',
-				row.meetings.map((meeting) => classFrom('', '', meeting))
+				row.meetings.map((meeting) => classFrom('', row.name, meeting))
 			);
 		} else if (row.code) {
 			giveUp();

@@ -31,6 +31,13 @@ const ROOM = new RegExp(
 );
 const WORD_ROOM = new RegExp(String.raw`(?<![\w-])(?:${ROOM_WORDS})(?![\w-])`, 'gi');
 
+/** A lab or room known by a name: Mac Lab, CISCO LAB, Lecture Hall */
+export const NAMED_ROOM = new RegExp(
+	String.raw`^(?!LEC\b|LAB\b)[^\d(),;/|]*[^\d(),;/|\s]\s+(?:LAB(?:ORATORY)?|ROOM|HALL|${ROOM_WORDS})\.?$`,
+	'i'
+);
+const TEACHER = /^(?:sir|ma['’]?am|mr|mrs|ms|miss|dr|prof(?:essor)?|engr|teacher|instructor)\b/i;
+
 const blank = (text: string) => ' '.repeat(text.length);
 
 /** A place where a day code may begin or end: beside a space or one of these marks */
@@ -148,6 +155,22 @@ export function placeRooms(slots: Slot[], rooms: readonly string[], raw: string)
 	}
 }
 
+/**
+ * A room that only its place in the row gives away. Under a day heading the row is short and typed
+ * by hand, so whatever stands in brackets after the time is the room, even "Not assigned".
+ */
+function namedRoom(tail: string, underDay: boolean): string | null {
+	const inside = /\(([^()]*)\)/.exec(tail)?.[1]?.trim();
+	const bare =
+		underDay && inside === undefined ? tail.replace(/^[\s\-:,|@]+|[\s\-:,|]+$/g, '') : '';
+	const text = inside || bare;
+	if (!text || TEACHER.test(text) || readDays(text)) return null;
+	if (NAMED_ROOM.test(text)) return text;
+	if (!inside || !underDay || /[,;/|]/.test(text) || /^\d+(\.\d+)? ?units?$/i.test(text))
+		return null;
+	return TYPE.test(text) || !leftover(text) ? null : text;
+}
+
 function typeIn(text: string): 'lec' | 'lab' | undefined {
 	const word = TYPE.exec(text)?.[1]?.toLowerCase();
 	if (!word) return undefined;
@@ -164,7 +187,9 @@ const leftover = (text: string) =>
 		.trim();
 
 /** Rooms and types from the text after each meeting */
-function finish(slots: Slot[], head: string, tails: string[]): RowRead {
+function finish(slots: Slot[], head: string, written: string[], underDay = false): RowRead {
+	const named = written.map((tail) => namedRoom(tail, underDay));
+	const tails = written.map((tail, i) => (named[i] ? tail.replace(named[i], blank) : tail));
 	const headType = typeIn(head);
 	const types = tails.map(typeIn);
 	// "LEC T 1-2 LAB F 7-10" writes the type before each meeting, so each one sits a tail early
@@ -172,7 +197,10 @@ function finish(slots: Slot[], head: string, tails: string[]): RowRead {
 		types.unshift(headType);
 		types.pop();
 	}
-	const read = tails.map((tail) => takeRooms(tail.replace(TYPES, blank)));
+	const read = tails.map((tail, i) => {
+		const found = takeRooms(tail.replace(TYPES, blank));
+		return named[i] ? { ...found, rooms: [named[i], ...found.rooms] } : found;
+	});
 	slots.forEach((slot, i) => {
 		const type = types[i] ?? headType;
 		if (type) slot.type = type;
@@ -249,7 +277,7 @@ function readTimeless(text: string, ctx: DocContext): RowRead | null {
 }
 
 /** Reads the days, times, rooms and types written in one row of text */
-export function readRow(source: string, ctx: DocContext = PLAIN): RowRead {
+export function readRow(source: string, ctx: DocContext = PLAIN, underDay = false): RowRead {
 	const text = tidy(source);
 	const none: RowRead = { meetings: [], head: text, other: '' };
 
@@ -328,5 +356,5 @@ export function readRow(source: string, ctx: DocContext = PLAIN): RowRead {
 	let head = text.slice(0, start(kept[0]!));
 	// A TBA where the days should be
 	head = head.replace(new RegExp(String.raw`(?<!\S)(?:${NOTHING})\s*$`, 'i'), '');
-	return finish(slots, head, tails);
+	return finish(slots, head, tails, underDay);
 }

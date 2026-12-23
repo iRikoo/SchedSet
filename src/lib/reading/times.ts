@@ -15,6 +15,8 @@ const RANGE = new RegExp(
 	String.raw`${BEFORE}${TIME}(\s*(?:-+|~|\bto\b)\s*|\s+)${TIME}${AFTER}`,
 	'gi'
 );
+/** Another end right after a range, as in 12 - 9:30am to 11:30am */
+const GOES_ON = new RegExp(String.raw`^\s*(?:-+|~|\bto\b)\s*${TIME}${AFTER}`, 'i');
 const LONE = new RegExp(String.raw`${BEFORE}${TIME}${AFTER}`, 'gi');
 
 interface Clock {
@@ -144,7 +146,12 @@ export function findTimes(text: string, ctx: DocContext = PLAIN): TimeRange[] {
 		// Only a space between them: both have to be written out as times
 		const joined = match[7]!.trim() !== '';
 		const apart = from && to && ((from.colon && to.colon) || (from.suffix && to.suffix));
-		if (!from || !to || (!joined && !apart)) {
+		// The 12 in "IT 12 - 9:30am to 11:30am" belongs to the subject
+		const number = from && !from.colon && !from.suffix && (to?.colon || to?.suffix);
+		const next =
+			number && GOES_ON.exec(text.slice(match.index + match[0].length, RANGE.lastIndex + 40));
+		const subject = next && (next[1] || next[5] || next[6]);
+		if (!from || !to || (!joined && !apart) || subject) {
 			RANGE.lastIndex = match.index + 1;
 			continue;
 		}
