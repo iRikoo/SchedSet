@@ -53,7 +53,7 @@ test('the theme is set before the page is drawn', async ({ page }) => {
 		}).observe(document, { childList: true, subtree: true });
 	});
 	// The app's own scripts never arrive, so only theme.js can have set it
-	await page.route('**/_app/**/*.js', (route) => route.abort());
+	await page.route('**/app/**/*.js', (route) => route.abort());
 	await page.goto('/');
 	const themeAtBody = await page.evaluate(() => (window as { themeAtBody?: string }).themeAtBody);
 	expect(themeAtBody).toBe('dark');

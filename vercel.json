@@ -4,10 +4,6 @@
 	"outputDirectory": "build",
 	"headers": [
 		{
-			"source": "/_app/immutable/(.*)",
-			"headers": [{ "key": "cache-control", "value": "public, immutable, max-age=31536000" }]
-		},
-		{
 			"source": "/(.*)",
 			"headers": [
 				{ "key": "content-security-policy", "value": "frame-ancestors 'none'" },

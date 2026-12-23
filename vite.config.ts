@@ -16,6 +16,9 @@ export default defineConfig(({ mode }) => ({
 			adapter: adapter({ pages: 'build' }),
 			// 404.html is served for addresses of any depth, so its files need a full path
 			paths: { relative: false },
+			// Not "_app": browsers were told to keep that folder for a year, even a "not found" from the
+			// middle of an update. Do not add such a rule to vercel.json, which cannot leave those out.
+			appDir: 'app',
 			// Nothing may load from, or be sent to, another site.
 			csp: {
 				mode: 'hash',
