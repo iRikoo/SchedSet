@@ -34,13 +34,22 @@ export const daysSchema = z
 	});
 
 const flagSchema = z.strictObject({
-	kind: z.enum(['missing-ampm', 'ambiguous-day', 'suspect-time', 'unread', 'pairing', 'unclear']),
+	kind: z.enum([
+		'missing-ampm',
+		'ambiguous-day',
+		'suspect-time',
+		'suspect-code',
+		'unread',
+		'pairing',
+		'unclear'
+	]),
 	field: z.enum(['code', 'type', 'days', 'start', 'end', 'room']),
 	raw: z.string().max(LIMITS.raw).optional(),
 	options: z
 		.array(
 			z
 				.strictObject({
+					code: z.string().min(1).max(LIMITS.code).optional(),
 					days: daysSchema.nullable().optional(),
 					start: start.nullable().optional(),
 					end: end.nullable().optional(),

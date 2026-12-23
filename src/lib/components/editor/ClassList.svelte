@@ -176,16 +176,31 @@
 		resize();
 	}
 
+	/** A lecture and its lab ask the same thing about their code, so one answer is for both */
+	function sameQuestion({ code }: Meeting): string[] {
+		return store.meetings
+			.filter((m) => m.code === code)
+			.filter((m) => m.flags.some((flag) => flag.kind === 'suspect-code' && !flag.confirmed))
+			.map((m) => m.id);
+	}
+
 	function change(id: string, update: Partial<Omit<Meeting, 'id' | 'flags'>>) {
 		const meeting = store.meetings.find((m) => m.id === id);
 		// A field can report late, after its class was deleted or its time was switched off
 		if (!meeting) return;
 		if (meeting.noSetTime && ['days', 'start', 'end'].some((key) => key in update)) return;
-		store.update(id, update);
+		const { code } = update;
+		const isAnswer = meeting.flags.some(
+			(flag) =>
+				flag.kind === 'suspect-code' && flag.options?.some((option) => code && option.code === code)
+		);
+		store.update(isAnswer ? sameQuestion(meeting) : id, update);
 	}
 
 	function keep(id: string, { kind, field }: ReadFlag) {
-		store.answerFlags([id], kind, field);
+		const meeting = store.meetings.find((m) => m.id === id);
+		const ids = kind === 'suspect-code' && meeting ? sameQuestion(meeting) : [id];
+		store.answerFlags(ids, kind, field);
 		// The button that was pressed is gone now
 		flushSync();
 		focusCard(id);

@@ -496,6 +496,18 @@ describe('a part for each day', () => {
 			)
 		).toBeNull();
 	});
+
+	it('leaves a list whose classes are all on another day', () => {
+		const list = (code: number, day: number) =>
+			['ITS', 'PE 2', 'NSTP'].flatMap((name, i) => [
+				...at(code, 100 + i * 60, name),
+				...at(day, 100 + i * 60, ['MON', 'TUE', 'SAT'][i]!),
+				...row(100 + i * 60, '7:00-9:00 AM'),
+				...at(500, 100 + i * 60, 'JPL 207')
+			]);
+		expect(read(list(10, 110))).toBeNull();
+		expect(read(list(110, 10))).toBeNull();
+	});
 });
 
 describe('weakBlocks', () => {

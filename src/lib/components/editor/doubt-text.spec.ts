@@ -43,4 +43,20 @@ describe('doubtOf', () => {
 			keep: 'Leave it empty'
 		});
 	});
+
+	it('offers both codes when a 5 may have been read as an S', () => {
+		const flag = {
+			kind: 'suspect-code',
+			field: 'code',
+			raw: 'ITS',
+			options: [{ code: 'IT 5' }]
+		} as const;
+		const meeting = { id: 'a', code: 'ITS', days: null, start: null, end: null, flags: [] };
+		const { text, keep, options } = doubtOf({ ...flag, options: [...flag.options] }, meeting);
+		expect([text, keep, options.map(({ label }) => label)]).toEqual([
+			'Is this ITS or IT 5? A 5 can look like an S in a photo.',
+			'ITS',
+			['IT 5']
+		]);
+	});
 });

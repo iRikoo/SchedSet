@@ -22,8 +22,9 @@ const NAMES = {
 
 const clock = (minutes: number) => (minutes === 1440 ? 'midnight' : formatTime(minutes));
 
-function optionLabel({ days, start, end, room }: Change): string {
+function optionLabel({ code, days, start, end, room }: Change): string {
 	const parts: string[] = [];
+	if (code) parts.push(code);
 	if (days) parts.push(formatDays(days));
 	if (typeof start === 'number' && typeof end === 'number') parts.push(formatRange(start, end));
 	else if (typeof start === 'number') parts.push(clock(start));
@@ -32,7 +33,7 @@ function optionLabel({ days, start, end, room }: Change): string {
 	return parts.join(', ');
 }
 
-function question(flag: ReadFlag, { days, start, end, room }: Meeting): string {
+function question(flag: ReadFlag, { code, days, start, end, room }: Meeting): string {
 	const from = flag.raw ? `“${flag.raw}”` : '';
 	switch (flag.kind) {
 		case 'missing-ampm': {
@@ -48,6 +49,8 @@ function question(flag: ReadFlag, { days, start, end, room }: Meeting): string {
 			const time = flag.field === 'start' ? start : end;
 			return `${from || 'The time'} looks like a misprint.${time !== null ? ` Is ${formatTime(time)} right?` : ''}`;
 		}
+		case 'suspect-code':
+			return `Is this ${[code, ...(flag.options ?? []).map(optionLabel)].join(' or ')}? A 5 can look like an S in a photo.`;
 		case 'pairing':
 			if (flag.field !== 'room') return 'Check that these days and this time go together.';
 			return room ? `Is ${room} the right room for this class?` : 'Check the room.';
@@ -65,10 +68,13 @@ export function doubtOf(flag: ReadFlag, meeting: Meeting): Doubt {
 	// A class can do without a room or a type, but not without days or times
 	const optional = flag.field === 'room' || flag.field === 'type';
 	const empty = !meeting[flag.field];
+	let keep: string | null = 'Looks right';
+	if (flag.kind === 'unread') keep = optional && empty ? 'Leave it empty' : null;
+	if (flag.kind === 'suspect-code') keep = meeting.code;
 	return {
 		flag,
 		text: question(flag, meeting),
-		keep: flag.kind === 'unread' ? (optional && empty ? 'Leave it empty' : null) : 'Looks right',
+		keep,
 		options: (flag.options ?? []).map((change) => ({ label: optionLabel(change), change }))
 	};
 }

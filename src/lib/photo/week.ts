@@ -772,6 +772,17 @@ function fromSections(words: Word[], { strokes }: Page, height: number): Line[] 
 	);
 	const names = new Set(days.map(({ text }) => dayIn(text)));
 	if (beside.length < 2 || names.size !== days.length) return null;
+	// In a list, every class has its code beside its day
+	const listed = days.filter((day) =>
+		chunks.some(
+			({ box, text }) =>
+				box.x1 < first &&
+				(box.x1 < day.x0 || box.x0 > day.x1) &&
+				Math.abs(middle(box) - mid(day)) < height / 2 &&
+				/\p{L}{2}/u.test(text)
+		)
+	);
+	if (listed.length * 2 >= days.length) return null;
 
 	/** Where a day begins: at the longest line above it, or else at its own height */
 	const begins = days.map((day, i) => {

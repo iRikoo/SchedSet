@@ -220,6 +220,16 @@ describe('update', () => {
 		expect(storage.writes).toBe(0);
 	});
 
+	it('changes several classes in one undo step', () => {
+		const { store } = withClass();
+		store.append([{ ...make(), id: 'b', days: [4] }], []);
+		store.update(['a', 'b'], { code: 'IT 5' });
+		expect(store.meetings.map(({ code }) => code)).toEqual(['IT 5', 'IT 5']);
+		expect(store.colors).toEqual({ IT5: 0 });
+		store.undo();
+		expect(store.meetings.map(({ code }) => code)).toEqual([make().code, make().code]);
+	});
+
 	it('moves the color when the only class of a subject is renamed', () => {
 		const { store } = withClass();
 		store.update('a', { code: 'IT 310' });

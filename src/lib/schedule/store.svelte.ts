@@ -267,15 +267,17 @@ export function createScheduleStore(storage: DeviceStorage | null): ScheduleStor
 		},
 
 		update(id, change) {
-			const before = work.meetings.find((m) => m.id === id);
-			if (!before) return;
-			const after = changed(before, change);
-			after.flags = remainingFlags(before, after, change.noSetTime === true);
-			if (same(before, after) || !meetingSchema.safeParse(after).success) return;
-			setMeetings(
-				work.meetings.map((m) => (m === before ? after : m)),
-				{ from: before.code, to: after.code }
-			);
+			const ids = typeof id === 'string' ? [id] : id;
+			let renamed: { from: string; to: string } | undefined;
+			const meetings = work.meetings.map((before) => {
+				if (!ids.includes(before.id)) return before;
+				const after = changed(before, change);
+				after.flags = remainingFlags(before, after, change.noSetTime === true);
+				if (same(before, after) || !meetingSchema.safeParse(after).success) return before;
+				renamed ??= { from: before.code, to: after.code };
+				return after;
+			});
+			if (renamed) setMeetings(meetings, renamed);
 		},
 
 		remove(id) {

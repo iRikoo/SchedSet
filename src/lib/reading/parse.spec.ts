@@ -485,4 +485,57 @@ describe('rows of a photo that were hard to see', () => {
 		expect(meetings.map(({ code }) => code)).toEqual(['IT 20']);
 		expect(leftovers).toHaveLength(2);
 	});
+
+	describe('a code that may end in a 5', () => {
+		const asked = (codes: string[], source: 'photo' | 'text' = 'photo') => {
+			const rows = codes.map((code) => ({
+				...line([code, 'M', '7:00-9:00 AM', 'JPL 207']),
+				...(source === 'text' && { source: undefined })
+			}));
+			const { meetings } = parseSchedule([head, ...rows] as Parameters<typeof parseSchedule>[0]);
+			return meetings
+				.filter(({ flags }) => flags.some(({ kind }) => kind === 'suspect-code'))
+				.map(({ code, flags }) => `${code}: ${flags[0]!.options![0]!.code}`);
+		};
+
+		it.each([
+			[['ITS', 'IT 1', 'PE 2'], ['ITS: IT 5']],
+			[['ITS', 'IT1', 'PE2'], ['ITS: IT5']],
+			[
+				['ITS', 'ITS', 'IT 1'],
+				['ITS: IT 5', 'ITS: IT 5']
+			],
+			[['IT 1S', 'IT 2'], ['IT 1S: IT 15']],
+			// Science, Technology and Society is a real subject
+			[['STS', 'IT 1', 'PE 2'], []],
+			[['GEC-STS', 'IT 1', 'PE 2'], []],
+			[['ETHICS', 'IT 1', 'PE 2'], []],
+			// Here codes have no numbers
+			[['CSS', 'NSTP', 'RIZAL', 'IT 1'], []],
+			// Many were read wrong
+			[
+				['PES', 'ITS', 'FILS', 'CS 1'],
+				['PES: PE 5', 'ITS: IT 5', 'FILS: FIL 5']
+			],
+			// Its lab was read right
+			[['ITS', 'IT5', 'PE 2', 'GE 1'], ['ITS: IT5']],
+			// The same 5, read twice
+			[['IS 5S', 'IT 1', 'PE 2'], ['IS 5S: IS 5']]
+		])('%j asks %j', (codes, expected) => {
+			expect(asked(codes)).toEqual(expected);
+		});
+
+		it('is not asked about typed text', () => {
+			expect(asked(['ITS', 'IT 1', 'PE 2'], 'text')).toEqual([]);
+		});
+
+		it('is one question when the code was also hard to see', () => {
+			const { meetings } = parseSchedule([
+				head,
+				line(['ITS', 'M', '7:00-9:00 AM', 'JPL 207'], ['ITS']),
+				line(['IT 1', 'T', '7:00-9:00 AM', 'JPL 207'])
+			]);
+			expect(meetings[0]!.flags.map(({ kind }) => kind)).toEqual(['suspect-code']);
+		});
+	});
 });

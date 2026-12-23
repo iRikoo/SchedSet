@@ -16,6 +16,7 @@ function read(text: string, ctx: Partial<DocContext> = {}) {
 			'missing-ampm': 'ampm',
 			'ambiguous-day': 'day',
 			'suspect-time': 'time',
+			'suspect-code': 'code',
 			unclear: 'unclear'
 		};
 		return {

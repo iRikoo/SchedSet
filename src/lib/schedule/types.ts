@@ -29,7 +29,13 @@ export interface Meeting {
 }
 
 export type FlagKind =
-	'missing-ampm' | 'ambiguous-day' | 'suspect-time' | 'unread' | 'pairing' | 'unclear';
+	| 'missing-ampm'
+	| 'ambiguous-day'
+	| 'suspect-time'
+	| 'suspect-code'
+	| 'unread'
+	| 'pairing'
+	| 'unclear';
 
 /**
  * A doubt the student has to answer. The meeting already holds the suggested value.
@@ -37,6 +43,8 @@ export type FlagKind =
  * - missing-ampm: one per meeting, on 'start'. Editing the start or the end removes it.
  * - ambiguous-day: on 'days'.
  * - suspect-time: on the end that looks wrong.
+ * - suspect-code: a code from a photo that ends in S, where a 5 may have been printed. On 'code', with
+ *   the code it could be in `options`. One answer counts for every class with that code.
  * - unread: on the field that was left empty.
  * - pairing: on 'room' when only the room is in doubt, otherwise on 'days'. The one on 'days' is
  *   removed by editing the days, the start or the end.
@@ -48,7 +56,7 @@ export interface ReadFlag {
 	/** Only the piece of text it came from, never the whole line */
 	raw?: string;
 	/** Other values to offer as buttons, never the one already filled in. For AM or PM, both start and end. */
-	options?: Partial<Pick<Meeting, 'days' | 'start' | 'end' | 'room'>>[];
+	options?: Partial<Pick<Meeting, 'code' | 'days' | 'start' | 'end' | 'room'>>[];
 	confirmed?: true;
 }
 
@@ -135,7 +143,7 @@ export interface ScheduleStore {
 	/** Adds an empty class and returns its id, or '' when the list is full */
 	add(): string;
 	/** One finished field is one undo step. Removes the flags on the fields that changed. */
-	update(id: string, change: Partial<Omit<Meeting, 'id' | 'flags'>>): void;
+	update(id: string | readonly string[], change: Partial<Omit<Meeting, 'id' | 'flags'>>): void;
 	remove(id: string): void;
 	/** Marks doubts of one kind as looked at, without changing any value */
 	answerFlags(ids: readonly string[], kind: FlagKind, field?: Field): void;

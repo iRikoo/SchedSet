@@ -81,6 +81,36 @@ test('a sideways photo can be turned and cropped with the keyboard', async ({ pa
 	expect(JSON.parse(await saved(page)).meetings).toMatchObject([{ code: 'IT 301', days: [1, 3] }]);
 });
 
+test('a code that may end in a 5 is asked about once, for all its classes', async ({ page }) => {
+	const rows = [
+		['Code', 'Days', 'Time', 'Room'],
+		['IT 1', 'MON', '7:00-9:00 AM', 'JPL 207'],
+		['ITS', 'TUE', '7:00-9:00 AM', 'JPL 304'],
+		['ITS', 'FRI', '1:00-4:00 PM', 'JPL 304'],
+		['PE 2', 'SAT', '7:00-9:00 AM', 'JPL 101']
+	];
+	const cells = rows.map((row) => `<tr>${row.map((text) => `<td>${text}</td>`).join('')}</tr>`);
+	const photo = await open(
+		page,
+		`<style>td{border:1px solid;padding:6px 24px}</style><table style="border-collapse:collapse;font-size:22px">${cells.join('')}</table>`
+	);
+	await pick(page).setInputFiles(photo);
+	await read(page).click();
+	await expect(page.getByText(/^4 classes read\./)).toBeVisible({ timeout: 30_000 });
+	const question = page.getByText('Is this ITS or IT 5?');
+	await expect(question).toHaveCount(2);
+	await page.getByRole('button', { name: 'IT 5', exact: true }).first().click();
+	await expect(question).toHaveCount(0);
+	const codes = async () =>
+		JSON.parse(await saved(page)).meetings.map(({ code }: { code: string }) => code);
+	await expect.poll(codes).toEqual(['IT 1', 'IT 5', 'IT 5', 'PE 2']);
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(question).toHaveCount(2);
+	await page.getByRole('button', { name: 'ITS', exact: true }).first().click();
+	await expect(question).toHaveCount(0);
+	expect(await codes()).toEqual(['IT 1', 'ITS', 'ITS', 'PE 2']);
+});
+
 test('blocks in a weekly grid get their time from where they stand', async ({ page }) => {
 	const days = ['Monday', 'Tuesday', 'Wednesday'];
 	const blocks = [

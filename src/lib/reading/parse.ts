@@ -1,4 +1,5 @@
 import { newId } from '../schedule/id.ts';
+import { subjectKey } from '../schedule/keys.ts';
 import { LIMITS } from '../schedule/schema.ts';
 import type { Meeting, ParseResult, ReadFlag, UnreadLine } from '../schedule/types.ts';
 import { nameFrom, SECTION_START, shortName, takeCode } from './code.ts';
@@ -136,6 +137,44 @@ function markUnclear({ code, meetings }: Row, words: readonly string[]): RowMeet
 		const raw = snippet([...new Set(about.flatMap(([, found]) => found))].join(' '));
 		return { ...meeting, flags: [...meeting.flags, { kind: 'unclear', field: first[0], raw }] };
 	});
+}
+
+/** Real subjects that look like a number was lost: Science, Technology and Society */
+const ENDS_IN_S = /(?:^|[ -])STS$/i;
+const MAY_END_IN_5 = /^(?!STS$)(?:[A-Z]{2,4}|[A-Z]{2,}[ -]?\d{1,2})S$/i;
+
+/**
+ * IT5 with no space is often read from a photo as ITS, and nothing in the picture tells them apart.
+ * So it asks, but only when most other codes hold a number.
+ */
+function markFives(meetings: readonly Meeting[]) {
+	const codes = [...new Set(meetings.map(({ code }) => code))];
+	const suspects = codes.filter((code) => MAY_END_IN_5.test(code));
+	// The ones in doubt say nothing about how the school writes its codes
+	const others = codes.filter((code) => !suspects.includes(code) && !ENDS_IN_S.test(code));
+	const numbered = others.filter((code) => /\d/.test(code));
+	if (!numbered.length || numbered.length * 2 < others.length) return;
+	// Written the way the other codes are
+	const spaced = numbered.filter((code) => /[A-Z] \d/i.test(code)).length * 2 > numbered.length;
+	for (const code of suspects) {
+		const front = code.slice(0, -1);
+		// The same 5 is sometimes read twice, as 5S
+		const five = front.endsWith('5') ? front : `${front}${spaced && !/\d/.test(front) ? ' ' : ''}5`;
+		// Its lab may have been read right
+		const known = numbered.find((other) => subjectKey(other) === subjectKey(five));
+		const doubt: ReadFlag = {
+			kind: 'suspect-code',
+			field: 'code',
+			raw: code,
+			options: [{ code: known ?? five }]
+		};
+		for (const meeting of meetings) {
+			if (meeting.code !== code) continue;
+			// One question about the code is enough
+			const rest = meeting.flags.filter(({ field, raw }) => field !== 'code' || raw !== code);
+			meeting.flags = [...rest, doubt];
+		}
+	}
 }
 
 const isBlank = (text: string) => /^[\s-]*$/.test(text);
@@ -631,6 +670,7 @@ export function parseSchedule(
 			continue;
 		flags.push(unread('code', name!));
 	}
+	if (lines.some(({ photo }) => photo)) markFives(result.meetings);
 	if (result.meetings.length || result.leftovers.length) result.layout = 'list';
 	return result;
 }
