@@ -1,0 +1,519 @@
+<script lang="ts">
+	import { formatDays, formatRange, formatTime } from '#lib/schedule/format.ts';
+	import { LIMITS } from '#lib/schedule/schema.ts';
+	import type { Field, Meeting } from '#lib/schedule/types.ts';
+	import { isPaste, pasteIsCut } from '../paste.ts';
+	import DayPicker from './DayPicker.svelte';
+	import { stillNeeds } from './issue-text.ts';
+	import { press } from './press.svelte.ts';
+	import TimeField from './TimeField.svelte';
+
+	interface Warning {
+		text: string;
+		/** The fields it is about */
+		fields: Field[];
+		/** Something not filled in yet, which a new class shows as a hint instead */
+		missing: boolean;
+	}
+	interface Props {
+		meeting: Meeting;
+		warnings: Warning[];
+		open: boolean;
+		/** Just added and still open */
+		fresh: boolean;
+		ontoggle: () => void;
+		ondelete: () => void;
+		onchange: (change: Partial<Omit<Meeting, 'id' | 'flags'>>) => void;
+	}
+	let { meeting, warnings, open, fresh, ontoggle, ondelete, onchange }: Props = $props();
+	const uid = $props.id();
+
+	let card: HTMLElement | undefined = $state();
+
+	let shown = $state.raw<Warning[]>([]);
+	let hint = $state('');
+	$effect.pre(() => {
+		if (press.down) return;
+		shown = open && fresh ? warnings.filter((w) => !w.missing) : warnings;
+		hint = open && fresh ? stillNeeds(meeting) : '';
+	});
+
+	const when = $derived.by(() => {
+		const { days, start, end, room, noSetTime } = meeting;
+		let time = '';
+		if (start !== null && end !== null) time = formatRange(start, end);
+		else if (start !== null) time = `Starts ${formatTime(start)}`;
+		else if (end !== null) time = `Ends ${formatTime(end)}`;
+		return [noSetTime ? 'No set time' : days && formatDays(days), time, room]
+			.filter(Boolean)
+			.join(' · ');
+	});
+	const backwards = $derived(
+		meeting.start !== null && meeting.end !== null && meeting.end <= meeting.start
+	);
+	const typeName = $derived(meeting.type && { lec: 'Lecture', lab: 'Lab' }[meeting.type]);
+
+	/** Where a warning is printed: under the first field it is about */
+	function area(field: Field) {
+		return field === 'start' || field === 'end' ? 'time' : field;
+	}
+
+	function describedby(field: Field): string | undefined {
+		const ids = shown.flatMap((w, i) => (w.fields.includes(field) ? [`${uid}-w${i}`] : []));
+		const empty = field === 'code' ? !meeting.code : meeting[field] === null;
+		if (hint && empty && field !== 'room' && field !== 'type') ids.push(`${uid}-hint`);
+		return ids.join(' ') || undefined;
+	}
+
+	type TextKey = 'code' | 'name' | 'room';
+
+	// The input's defaultValue holds what was last saved, to tell whether it has unsaved text
+	function save(input: HTMLInputElement, key: TextKey, send = onchange) {
+		if (input.value === input.defaultValue) return;
+		input.defaultValue = input.value;
+		send({ [key]: input.value });
+	}
+
+	function text(key: TextKey) {
+		return (input: HTMLInputElement) => {
+			let known: string | undefined;
+			// Only a change in the store writes to the input, or typing would be undone
+			$effect(() => {
+				const next = meeting[key] ?? '';
+				if (next === known) return;
+				known = next;
+				input.defaultValue = next;
+				input.value = next;
+			});
+			return () => {
+				const send = onchange;
+				const value = input.value;
+				if (value === input.defaultValue) return;
+				input.defaultValue = value;
+				// Saved after the screen has finished changing
+				queueMicrotask(() => send({ [key]: value }));
+			};
+		};
+	}
+
+	/** The field whose last paste was too long */
+	let cutKey = $state<TextKey | null>(null);
+
+	function saveAll() {
+		for (const input of card?.querySelectorAll<HTMLInputElement>('input[data-key]') ?? []) {
+			save(input, input.dataset.key as TextKey);
+		}
+	}
+</script>
+
+<svelte:window onpagehide={saveAll} />
+<!-- Phones may close a page in the background without another word -->
+<svelte:document onvisibilitychange={() => document.hidden && saveAll()} />
+
+{#snippet warning(text: string, id: string)}
+	<p class="warning" {id}>
+		<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+			<path
+				d="M8 1.8 15 14H1Z M8 6.2v3.6 M8 11.7v.1"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.5"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+			/>
+		</svg>
+		<span>{text}</span>
+	</p>
+{/snippet}
+
+{#snippet under(name: string)}
+	{#each shown as item, i (i)}
+		{#if area(item.fields[0] ?? 'code') === name}
+			{@render warning(item.text, `${uid}-w${i}`)}
+		{/if}
+	{/each}
+{/snippet}
+
+{#snippet field(key: TextKey, label: string, capitals: 'characters' | 'words')}
+	<div class="field">
+		<label for="{uid}-{key}">{label}</label>
+		<input
+			id="{uid}-{key}"
+			class="d-input"
+			data-key={key}
+			type="text"
+			maxlength={LIMITS[key]}
+			autocomplete="off"
+			autocapitalize={capitals}
+			spellcheck="false"
+			enterkeyhint="done"
+			aria-describedby={[key !== 'name' && describedby(key), cutKey === key && `${uid}-cut`]
+				.filter(Boolean)
+				.join(' ') || undefined}
+			onpaste={(event) => (cutKey = pasteIsCut(event) ? key : null)}
+			oninput={(event) => !isPaste(event) && (cutKey = null)}
+			onblur={(event) => save(event.currentTarget, key)}
+			onkeydown={(event) => event.key === 'Enter' && save(event.currentTarget, key)}
+			{@attach text(key)}
+		/>
+		{#if cutKey === key}
+			{@render warning(`Cut to ${LIMITS[key]} characters. Check it.`, `${uid}-cut`)}
+		{/if}
+	</div>
+{/snippet}
+
+<article class={{ open }} bind:this={card}>
+	<button
+		type="button"
+		class="summary"
+		data-summary={meeting.id}
+		aria-expanded={open}
+		aria-describedby={!open && shown.length
+			? shown.map((_, i) => `${uid}-w${i}`).join(' ')
+			: undefined}
+		onclick={ontoggle}
+	>
+		<span class="lines">
+			<span class="title">
+				<strong class={{ none: !meeting.code }}>{meeting.code || 'No code'}</strong>
+				{#if typeName}<span class="type">{typeName}</span>{/if}
+			</span>
+			{#if !open}
+				{#if meeting.name}<span class="name">{meeting.name}</span>{/if}
+				{#if when}<span class="when">{when}</span>{/if}
+			{/if}
+		</span>
+		{#if open}
+			<span class="done">Done</span>
+		{:else}
+			<svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+				<path
+					d="m4 6 4 4 4-4"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.75"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				/>
+			</svg>
+		{/if}
+	</button>
+
+	{#if !open && shown.length}
+		<div class="closed-warnings">
+			{#each shown as item, i (i)}
+				{@render warning(item.text, `${uid}-w${i}`)}
+			{/each}
+		</div>
+	{/if}
+
+	{#if open}
+		<div class="body">
+			{@render field('code', 'Subject code', 'characters')}
+			{@render under('code')}
+			{@render field('name', 'Subject name', 'words')}
+
+			<fieldset aria-describedby={describedby('type')}>
+				<legend>Type</legend>
+				<div class="segments">
+					{#each [['', 'Not set'], ['lec', 'Lecture'], ['lab', 'Lab']] as [value, label] (value)}
+						<label>
+							<input
+								type="radio"
+								name="{uid}-type"
+								{value}
+								checked={(meeting.type ?? '') === value}
+								onchange={() => onchange({ type: (value || undefined) as Meeting['type'] })}
+							/>
+							<span>{label}</span>
+						</label>
+					{/each}
+				</div>
+			</fieldset>
+			{@render under('type')}
+
+			{#if !meeting.noSetTime}
+				<DayPicker
+					days={meeting.days}
+					describedby={describedby('days')}
+					onchange={(days) => onchange({ days })}
+				/>
+				{@render under('days')}
+				<div class="times">
+					<TimeField
+						label="Starts"
+						field="start"
+						value={meeting.start}
+						describedby={describedby('start')}
+						invalid={backwards}
+						oncommit={(start) => onchange({ start })}
+					/>
+					<TimeField
+						label="Ends"
+						field="end"
+						value={meeting.end}
+						describedby={describedby('end')}
+						invalid={backwards}
+						oncommit={(end) => onchange({ end })}
+					/>
+				</div>
+				{@render under('time')}
+			{/if}
+
+			<label class="check">
+				<input
+					type="checkbox"
+					class="d-checkbox"
+					checked={meeting.noSetTime === true}
+					onchange={(event) => onchange({ noSetTime: event.currentTarget.checked || undefined })}
+				/>
+				<span>No set time</span>
+			</label>
+
+			{@render field('room', 'Room', 'characters')}
+			{@render under('room')}
+
+			{#if hint}<p class="hint" id="{uid}-hint">{hint}</p>{/if}
+
+			<button type="button" class="d-btn d-btn-ghost delete" onclick={ondelete}>
+				Delete class
+			</button>
+		</div>
+	{/if}
+</article>
+
+<style>
+	article {
+		min-width: 0;
+		border: 1px solid var(--card-border);
+		border-radius: var(--radius-box);
+		background: var(--card-bg);
+		box-shadow: var(--shadow-card);
+	}
+
+	.summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		width: 100%;
+		min-height: 60px;
+		padding: 14px 16px;
+		border: 0;
+		border-radius: var(--radius-box);
+		background: none;
+		color: var(--text);
+		text-align: left;
+		cursor: pointer;
+		/* Keeps a focused card clear of the sticky top bar */
+		scroll-margin-top: 90px;
+	}
+
+	.lines {
+		display: grid;
+		gap: 2px;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		column-gap: 8px;
+	}
+
+	strong {
+		font-weight: 600;
+	}
+
+	strong.none,
+	.type,
+	.name,
+	.when {
+		color: var(--text-muted);
+	}
+
+	.type,
+	.name,
+	.when {
+		font-size: 0.9375rem;
+	}
+
+	.name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.when {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.chevron {
+		flex: none;
+		color: var(--text-muted);
+	}
+
+	.done {
+		flex: none;
+		color: var(--text-muted);
+		font-size: 0.9375rem;
+		font-weight: 500;
+	}
+
+	.closed-warnings {
+		display: grid;
+		gap: 4px;
+		padding: 0 16px 14px;
+	}
+
+	.warning {
+		display: flex;
+		gap: 8px;
+		color: var(--warning-text);
+		font-size: 0.875rem;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
+
+	.warning svg {
+		flex: none;
+		margin-top: 2px;
+	}
+
+	.body {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+		padding: 0 16px 16px;
+		animation: appear 180ms ease-out;
+	}
+
+	@keyframes appear {
+		from {
+			opacity: 0;
+			transform: translateY(-4px);
+		}
+	}
+
+	.field {
+		display: grid;
+		gap: 6px;
+	}
+
+	.field label,
+	legend {
+		color: var(--text-muted);
+		font-size: 0.875rem;
+		font-weight: 500;
+	}
+
+	.field input {
+		width: 100%;
+		font-size: var(--font-size-min);
+		scroll-margin-top: 110px;
+	}
+
+	fieldset {
+		min-width: 0;
+	}
+
+	legend {
+		margin-bottom: 6px;
+	}
+
+	.segments {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		padding: 2px;
+		border-radius: 999px;
+		background: var(--bg-elevated);
+	}
+
+	:global([data-theme='dark']) .segments {
+		background: var(--bg);
+	}
+
+	.segments label {
+		position: relative;
+		display: grid;
+		cursor: pointer;
+	}
+
+	/* Still there for the keyboard and screen readers, and as big as the segment */
+	.segments input {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+
+	.segments span {
+		display: grid;
+		place-items: center;
+		min-height: 44px;
+		border-radius: 999px;
+		color: var(--text-muted);
+		font-size: 0.875rem;
+		font-weight: 500;
+		pointer-events: none;
+	}
+
+	.segments input:checked + span {
+		background: var(--bg-raised);
+		box-shadow: var(--shadow-raised);
+		color: var(--text);
+		font-weight: 600;
+	}
+
+	.segments input:focus-visible + span {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 1px;
+	}
+
+	.times {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+		gap: 12px;
+	}
+
+	.check {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		justify-self: start;
+		min-height: 44px;
+		cursor: pointer;
+	}
+
+	/* The theme's round corners would make it look like a radio button */
+	.check input {
+		border-radius: 6px;
+	}
+
+	.hint {
+		color: var(--text-muted);
+		font-size: 0.875rem;
+	}
+
+	.delete {
+		justify-self: start;
+		margin-left: -12px;
+		padding-inline: 12px;
+		color: var(--color-error);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.body {
+			animation: none;
+		}
+	}
+
+	@media (forced-colors: active) {
+		.segments input:checked + span {
+			border: 2px solid Highlight;
+		}
+	}
+</style>

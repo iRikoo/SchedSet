@@ -3,7 +3,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	plugins: [
 		tailwindcss(),
 		sveltekit({
@@ -32,9 +32,11 @@ export default defineConfig({
 			}
 		})
 	],
+	// Tests run in Node, but the store needs the build of Svelte that browsers get
+	resolve: mode === 'test' ? { conditions: ['browser'] } : undefined,
 	test: {
 		include: ['src/**/*.spec.ts'],
 		environment: 'node',
 		expect: { requireAssertions: true }
 	}
-});
+}));

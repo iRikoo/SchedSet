@@ -109,7 +109,7 @@ export interface ScheduleStore {
 	/** false when the browser refuses to keep data */
 	readonly savedOnDevice: boolean;
 
-	/** Adds an empty class and returns its id */
+	/** Adds an empty class and returns its id, or '' when the list is full */
 	add(): string;
 	/** One finished field is one undo step. Removes the flags on the fields that changed. */
 	update(id: string, change: Partial<Omit<Meeting, 'id' | 'flags'>>): void;
@@ -126,4 +126,6 @@ export interface ScheduleStore {
 	setLabel(label: string): void;
 	/** Empties the list and removes the saved copy. Can be undone until the page closes. */
 	clear(): void;
+	/** Another tab saved this, or null if it cleared. Taken as one undo step, so nothing is lost. */
+	syncFrom(raw: string | null): void;
 }

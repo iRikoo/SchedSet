@@ -1,0 +1,223 @@
+<script lang="ts">
+	import { onMount, untrack } from 'svelte';
+	import { layout } from '#lib/render/layout.ts';
+	import { createMeasure, loadScheduleFont } from '#lib/render/measure.ts';
+	import ScheduleSvg from '#lib/render/ScheduleSvg.svelte';
+	import { printColors, STYLES } from '#lib/render/styles.ts';
+	import { A4, PRESETS, wallpaperTarget } from '#lib/render/targets.ts';
+	import type { Measure } from '#lib/render/types.ts';
+	import { LIMITS } from '#lib/schedule/schema.ts';
+	import type { ScheduleStore, StyleName } from '#lib/schedule/types.ts';
+	import { isDrawable } from '#lib/schedule/validate.ts';
+	import { isPaste, pasteIsCut } from './paste.ts';
+	import Segmented from './Segmented.svelte';
+	import TextSchedule from './TextSchedule.svelte';
+
+	let { store }: { store: ScheduleStore } = $props();
+
+	type Paper = 'phone' | 'a4';
+	const styles: { value: StyleName; label: string }[] = [
+		{ value: 'minimal', label: 'Minimal' },
+		{ value: 'colorful', label: 'Colorful' },
+		{ value: 'dark', label: 'Dark' }
+	];
+	const papers: { value: Paper; label: string }[] = [
+		{ value: 'phone', label: 'Phone' },
+		{ value: 'a4', label: 'A4 page' }
+	];
+	const phone = wallpaperTarget(PRESETS.android.width, PRESETS.android.height, 'normal');
+
+	let paper = $state<Paper>('phone');
+	// Text is measured in the schedule's own font, so nothing is drawn until that has loaded
+	let measure = $state.raw<Measure | null>(null);
+	onMount(() => {
+		const start = () => (measure = createMeasure());
+		// Without the font the drawing still works, in the fallback one
+		loadScheduleFont().then(start, start);
+	});
+
+	// The store trims the title, so the field keeps its own text or spaces would vanish while typing
+	let title = $state('');
+	$effect.pre(() => {
+		const { label } = store;
+		if (untrack(() => title.trim()) !== label) title = label;
+	});
+
+	const target = $derived(paper === 'phone' ? phone : A4);
+	const colors = $derived(paper === 'phone' ? STYLES[store.style] : printColors(store.style));
+	const drawing = $derived(
+		measure && layout(store.meetings, store.colors, target, measure, store.label)
+	);
+	/** Classes the picture has too little space for */
+	const cut = $derived(
+		new Set(
+			[...(drawing?.boxes ?? []), ...(drawing?.noSetTime?.boxes ?? [])]
+				.filter((box) => box.cut)
+				.map((box) => box.meetingId)
+		).size
+	);
+	let titleCut = $state(false);
+	const hidden = $derived(store.meetings.filter((m) => !isDrawable(m) && !m.noSetTime).length);
+</script>
+
+<div class="controls">
+	<Segmented
+		legend="Style"
+		name="style"
+		options={styles}
+		value={store.style}
+		onpick={(style) => store.setStyle(style)}
+	/>
+	<Segmented
+		legend="Size"
+		name="paper"
+		options={papers}
+		value={paper}
+		onpick={(value) => (paper = value)}
+	/>
+	<label class="title">
+		<span>Title (optional)</span>
+		<input
+			class="d-input"
+			bind:value={title}
+			maxlength={LIMITS.label}
+			placeholder="1st Semester"
+			autocomplete="off"
+			onpaste={(event) => (titleCut = pasteIsCut(event))}
+			oninput={(event) => {
+				if (!isPaste(event)) titleCut = false;
+				store.setLabel(title);
+			}}
+		/>
+	</label>
+</div>
+
+{#snippet note(text: string)}
+	<p class="note" role="status">
+		<svg viewBox="0 0 20 20" width="20" height="20" fill="none" aria-hidden="true">
+			<path d="M10 3 18 17H2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+			<path d="M10 8v4m0 2.4v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+		</svg>
+		{text}
+	</p>
+{/snippet}
+
+{#if titleCut}{@render note(`The title was cut to ${LIMITS.label} characters.`)}{/if}
+{#if hidden > 0}
+	{@render note(
+		hidden === 1
+			? '1 class is not shown yet. Check its day and time.'
+			: `${hidden} classes are not shown yet. Check their days and times.`
+	)}
+{/if}
+{#if cut > 0}
+	{@render note(
+		`${cut === 1 ? '1 class is' : `${cut} classes are`} too small here to show the time or the whole code. The list under the picture has everything.`
+	)}
+{/if}
+
+<div class="stage">
+	<div class={['frame', paper]} style:aspect-ratio="{target.width} / {target.height}">
+		{#if drawing}
+			<ScheduleSvg layout={drawing} {colors} label="Your class schedule. Also written as a list." />
+		{/if}
+		{#if paper === 'phone'}
+			<span class="clock" style:color={colors.muted} aria-hidden="true">9:41</span>
+		{/if}
+	</div>
+</div>
+{#if paper === 'phone'}
+	<p class="hint">The top is kept clear for your lock screen clock.</p>
+{:else if store.style === 'dark'}
+	<p class="hint">Dark prints on a light page to save ink.</p>
+{/if}
+
+{#if store.meetings.length > 0}
+	<TextSchedule meetings={store.meetings} />
+{/if}
+
+<style>
+	.controls {
+		display: grid;
+		gap: 16px;
+	}
+
+	.title span {
+		display: block;
+		margin-bottom: 6px;
+		color: var(--text-muted);
+		font-size: 0.875rem;
+	}
+
+	.title input {
+		width: 100%;
+		font-size: var(--font-size-min);
+	}
+
+	.title input::placeholder {
+		color: var(--text-muted);
+		opacity: 1;
+	}
+
+	.note {
+		display: flex;
+		gap: 8px;
+		margin-top: 16px;
+		color: var(--warning-text);
+		font-size: 0.9375rem;
+	}
+
+	.note svg {
+		flex: none;
+		margin-top: 1px;
+	}
+
+	.stage {
+		display: grid;
+		place-items: center;
+		margin-top: 24px;
+	}
+
+	.frame {
+		position: relative;
+		container-type: inline-size;
+		width: 100%;
+		overflow: hidden;
+		box-shadow:
+			0 0 0 1px var(--line),
+			var(--shadow-card);
+	}
+
+	.phone {
+		max-width: 320px;
+		border-radius: 36px;
+	}
+
+	.a4 {
+		border-radius: 4px;
+	}
+
+	.frame :global(svg) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+
+	.clock {
+		position: absolute;
+		inset: 11% 0 auto;
+		font-size: 24cqw;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+		line-height: 1;
+		text-align: center;
+		opacity: 0.35;
+	}
+
+	.hint {
+		margin-top: 12px;
+		color: var(--text-muted);
+		font-size: 0.875rem;
+		text-align: center;
+	}
+</style>

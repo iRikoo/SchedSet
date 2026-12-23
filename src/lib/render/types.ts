@@ -40,6 +40,8 @@ export interface Box extends Rect {
 	/** 0 to 11. The style decides the actual color. */
 	colorSlot: number;
 	lines: TextLine[];
+	/** Too small to show the whole code, or the time. The page has to say so. */
+	cut: boolean;
 }
 
 /** Everything the picture shows. The SVG component draws this and decides nothing itself. */
