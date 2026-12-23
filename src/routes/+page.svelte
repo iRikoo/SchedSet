@@ -1,15 +1,36 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import ClassList from '#lib/components/editor/ClassList.svelte';
+	import ConfirmStep from '#lib/components/ConfirmStep.svelte';
+	import InAppNotice from '#lib/components/InAppNotice.svelte';
 	import Preview from '#lib/components/Preview.svelte';
+	import SaveStep from '#lib/components/SaveStep.svelte';
+	import { createPictureOptions, type PictureOptions } from '#lib/export/options.svelte.ts';
+	import { readPlace, type Place } from '#lib/export/place.ts';
 	import { browserStorage, STORAGE_KEY } from '#lib/schedule/storage.ts';
 	import { createScheduleStore } from '#lib/schedule/store.svelte.ts';
 	import type { ScheduleStore } from '#lib/schedule/types.ts';
 	import { site } from '#lib/site.ts';
 
 	// Starts after the page has loaded, because the saved schedule only exists on the device
-	let store = $state.raw<ScheduleStore | null>(null);
-	onMount(() => (store = createScheduleStore(browserStorage())));
+	let tool = $state.raw<{ store: ScheduleStore; place: Place; options: PictureOptions } | null>(
+		null
+	);
+	const store = $derived(tool?.store);
+	onMount(() => {
+		const place = readPlace(navigator.userAgent, navigator.maxTouchPoints);
+		tool = {
+			store: createScheduleStore(browserStorage()),
+			place,
+			options: createPictureOptions(place.os, screen, devicePixelRatio)
+		};
+	});
+
+	let saveHeading: HTMLElement | undefined = $state();
+	function goToSave() {
+		saveHeading?.focus({ preventScroll: true });
+		saveHeading?.scrollIntoView();
+	}
 
 	// Taller than most screens, so it scrolls until its end shows and stays there
 	let screenHeight = $state(0);
@@ -44,10 +65,17 @@
 		<p>Free, no sign-up. Your schedule stays in your browser.</p>
 	</section>
 
+	{#if tool}
+		<InAppNotice place={tool.place} started={tool.store.meetings.length > 0} />
+	{/if}
+
 	<div class="work">
 		<section aria-labelledby="classes">
 			<h2 id="classes">Your classes</h2>
-			{#if store}<ClassList {store} />{/if}
+			{#if tool}
+				<ClassList store={tool.store} />
+				<ConfirmStep store={tool.store} ongotosave={goToSave} />
+			{/if}
 		</section>
 		<section
 			class="preview"
@@ -56,7 +84,11 @@
 			style:top="{previewTop}px"
 		>
 			<h2 id="preview">Preview</h2>
-			{#if store}<Preview {store} />{/if}
+			{#if tool}<Preview store={tool.store} options={tool.options} />{/if}
+		</section>
+		<section aria-labelledby="save">
+			<h2 id="save" tabindex="-1" bind:this={saveHeading}>Save</h2>
+			{#if tool}<SaveStep {...tool} />{/if}
 		</section>
 	</div>
 </main>
@@ -102,6 +134,11 @@
 		min-width: 0;
 	}
 
+	/* Not under the bar that stays at the top */
+	#save {
+		scroll-margin-top: 100px;
+	}
+
 	h2 {
 		margin-bottom: 20px;
 		font-size: 1.5rem;
@@ -111,11 +148,14 @@
 	@media (min-width: 900px) {
 		.work {
 			grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+			grid-template-rows: auto 1fr;
 			gap: 48px;
 			align-items: start;
 		}
 
+		/* Beside both the classes and Save, so the picture stays in view through a long list */
 		.preview {
+			grid-area: 1 / 2 / span 2;
 			position: sticky;
 		}
 	}

@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import type { Paper, PictureOptions } from '#lib/export/options.svelte.ts';
 	import { layout } from '#lib/render/layout.ts';
 	import { createMeasure, loadScheduleFont } from '#lib/render/measure.ts';
 	import ScheduleSvg from '#lib/render/ScheduleSvg.svelte';
 	import { printColors, STYLES } from '#lib/render/styles.ts';
-	import { A4, PRESETS, wallpaperTarget } from '#lib/render/targets.ts';
+	import { A4, type ClockSpace } from '#lib/render/targets.ts';
 	import type { Measure } from '#lib/render/types.ts';
 	import { LIMITS } from '#lib/schedule/schema.ts';
 	import type { ScheduleStore, StyleName } from '#lib/schedule/types.ts';
@@ -13,9 +14,8 @@
 	import Segmented from './Segmented.svelte';
 	import TextSchedule from './TextSchedule.svelte';
 
-	let { store }: { store: ScheduleStore } = $props();
+	let { store, options }: { store: ScheduleStore; options: PictureOptions } = $props();
 
-	type Paper = 'phone' | 'a4';
 	const styles: { value: StyleName; label: string }[] = [
 		{ value: 'minimal', label: 'Minimal' },
 		{ value: 'colorful', label: 'Colorful' },
@@ -25,9 +25,13 @@
 		{ value: 'phone', label: 'Phone' },
 		{ value: 'a4', label: 'A4 page' }
 	];
-	const phone = wallpaperTarget(PRESETS.android.width, PRESETS.android.height, 'normal');
+	const clocks: { value: ClockSpace; label: string }[] = [
+		{ value: 'none', label: 'None' },
+		{ value: 'normal', label: 'Normal' },
+		{ value: 'large', label: 'Large' }
+	];
+	const paper = $derived(options.paper);
 
-	let paper = $state<Paper>('phone');
 	// Text is measured in the schedule's own font, so nothing is drawn until that has loaded
 	let measure = $state.raw<Measure | null>(null);
 	onMount(() => {
@@ -43,7 +47,7 @@
 		if (untrack(() => title.trim()) !== label) title = label;
 	});
 
-	const target = $derived(paper === 'phone' ? phone : A4);
+	const target = $derived(paper === 'phone' ? options.wallpaper : A4);
 	const colors = $derived(paper === 'phone' ? STYLES[store.style] : printColors(store.style));
 	const drawing = $derived(
 		measure && layout(store.meetings, store.colors, target, measure, store.label)
@@ -73,8 +77,24 @@
 		name="paper"
 		options={papers}
 		value={paper}
-		onpick={(value) => (paper = value)}
+		onpick={(value) => (options.paper = value)}
 	/>
+	{#if paper === 'phone'}
+		<Segmented
+			legend="Phone size"
+			name="phone"
+			options={options.sizes}
+			value={options.size}
+			onpick={(value) => (options.size = value)}
+		/>
+		<Segmented
+			legend="Space for the clock"
+			name="clock"
+			options={clocks}
+			value={options.clock}
+			onpick={(value) => (options.clock = value)}
+		/>
+	{/if}
 	<label class="title">
 		<span>Title (optional)</span>
 		<input
@@ -121,13 +141,17 @@
 		{#if drawing}
 			<ScheduleSvg layout={drawing} {colors} label="Your class schedule. Also written as a list." />
 		{/if}
-		{#if paper === 'phone'}
+		{#if paper === 'phone' && options.clock !== 'none'}
 			<span class="clock" style:color={colors.muted} aria-hidden="true">9:41</span>
 		{/if}
 	</div>
 </div>
 {#if paper === 'phone'}
-	<p class="hint">The top is kept clear for your lock screen clock.</p>
+	<p class="hint">
+		{options.clock === 'none'
+			? 'The schedule fills the screen, so a lock screen clock would cover some of it.'
+			: 'The top is kept clear for your lock screen clock.'}
+	</p>
 {:else if store.style === 'dark'}
 	<p class="hint">Dark prints on a light page to save ink.</p>
 {/if}
