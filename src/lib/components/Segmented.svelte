@@ -31,9 +31,9 @@
 </fieldset>
 
 <style>
-	/* Room by number of options, so two short ones can share a row */
+	/* As wide as its longest label needs, so two share a row only where no label gets cramped */
 	fieldset {
-		flex: var(--n) 1 calc(var(--n) * 72px);
+		flex: var(--n) 1 max-content;
 		min-width: 0;
 	}
 
@@ -67,8 +67,9 @@
 	}
 
 	span {
-		display: grid;
-		place-items: center;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		min-height: 44px;
 		padding-inline: 4px;
 		border-radius: 999px;
@@ -77,6 +78,14 @@
 		font-weight: 500;
 		text-align: center;
 		transition: color 200ms ease-out;
+	}
+
+	/* More room at the sides, given up on the narrowest phones before a label breaks in two */
+	span::before,
+	span::after {
+		flex-shrink: 1000000;
+		width: 10px;
+		content: '';
 	}
 
 	input:hover + span {
