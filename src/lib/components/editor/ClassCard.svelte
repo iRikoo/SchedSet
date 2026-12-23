@@ -15,7 +15,7 @@
 </script>
 
 <script lang="ts">
-	import { formatDays, formatRange, formatTime } from '#lib/schedule/format.ts';
+	import { formatRange, formatSpan, formatTime } from '#lib/schedule/format.ts';
 	import { LIMITS } from '#lib/schedule/schema.ts';
 	import type { Field, Meeting, ReadFlag } from '#lib/schedule/types.ts';
 	import { isPaste, pasteIsCut } from '../paste.ts';
@@ -58,10 +58,16 @@
 		if (start !== null && end !== null) time = formatRange(start, end);
 		else if (start !== null) time = `Starts ${formatTime(start)}`;
 		else if (end !== null) time = `Ends ${formatTime(end)}`;
-		return [noSetTime ? 'No set time' : days && formatDays(days), time, room]
-			.filter(Boolean)
-			.join(' · ');
+		return [noSetTime ? 'No set time' : days && formatSpan(days), time, room].filter(Boolean);
 	});
+
+	const PLACES = { code: 'code', type: 'type', days: 'days', time: 'time', room: 'room' } as const;
+	/** What the questions above the list ask about this class. Said in a few words, not once more. */
+	const above = $derived.by(() => {
+		const fields = shown.filter((w) => w.asked).flatMap((w) => w.fields.map(area));
+		return [...new Set(fields)].map((name) => PLACES[name as keyof typeof PLACES]).join(' and ');
+	});
+	const own = $derived(shown.flatMap((item, i) => (item.asked ? [] : [{ item, i }])));
 	const backwards = $derived(
 		meeting.start !== null && meeting.end !== null && meeting.end <= meeting.start
 	);
@@ -220,7 +226,7 @@
 		data-summary={meeting.id}
 		aria-expanded={open}
 		aria-describedby={!open && shown.length
-			? shown.map((_, i) => `${uid}-w${i}`).join(' ')
+			? [...own.map(({ i }) => `${uid}-w${i}`), above && `${uid}-above`].filter(Boolean).join(' ')
 			: undefined}
 		onclick={ontoggle}
 	>
@@ -231,7 +237,11 @@
 			</span>
 			{#if !open}
 				{#if meeting.name}<span class="name">{meeting.name}</span>{/if}
-				{#if when}<span class="when">{when}</span>{/if}
+				{#if when.length}
+					<span class="when">
+						{#each when as part, i (i)}{#if i}{' · '}{/if}<span>{part}</span>{/each}
+					</span>
+				{/if}
 			{/if}
 		</span>
 		{#if open}
@@ -252,9 +262,10 @@
 
 	{#if !open && shown.length}
 		<div class="closed-warnings">
-			{#each shown as item, i (i)}
+			{#each own as { item, i } (i)}
 				{@render asked(item, `${uid}-w${i}`)}
 			{/each}
+			{#if above}{@render warning(`Asked above: ${above}`, `${uid}-above`)}{/if}
 		</div>
 	{/if}
 
@@ -402,14 +413,12 @@
 
 	strong.none,
 	.type,
-	.name,
-	.when {
+	.name {
 		color: var(--text-muted);
 	}
 
 	.type,
-	.name,
-	.when {
+	.name {
 		font-size: 0.9375rem;
 	}
 
@@ -420,7 +429,13 @@
 	}
 
 	.when {
+		font-size: 1rem;
 		font-variant-numeric: tabular-nums;
+	}
+
+	/* A line may end between two parts, but not in the middle of a time */
+	.when span {
+		display: inline-block;
 	}
 
 	.chevron {
@@ -446,7 +461,7 @@
 		display: flex;
 		gap: 8px;
 		color: var(--warning-text);
-		font-size: 0.875rem;
+		font-size: 0.9375rem;
 		line-height: 1.4;
 		overflow-wrap: anywhere;
 	}

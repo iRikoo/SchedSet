@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseSchedule } from '../reading/parse.ts';
 import type { Gray, Stroke } from './pixels.ts';
-import { blocksOf, weakBlocks, weekFromWords } from './week.ts';
+import { blocksOf, weakBlocks, weakTimes, weekFromWords } from './week.ts';
 import type { Word } from './words.ts';
 
 /** Writing at a place. Each letter is 10 wide, and the writing 20 high. */
@@ -55,6 +55,53 @@ describe('cards below the days', () => {
 		];
 		words.find(({ text }) => text === 'AUBF')!.confidence = 40;
 		expect(read(words)!.meetings).toMatchObject([{ flags: [{ kind: 'unclear' }] }, { flags: [] }]);
+	});
+
+	it('knows short rooms below a code', () => {
+		const time = '7:00 AM - 10:00 AM';
+		const { meetings } = read([
+			...head,
+			...card(20, 100, time, 'IT 11', 'LAB 5'),
+			...card(320, 100, time, 'PE 4', 'GYM'),
+			...card(620, 100, time, 'GEC 1', 'B 2'),
+			...card(620, 300, '1:00 PM - 3:00 PM', 'NSTP', 'CAS')
+		])!;
+		expect(meetings.map(({ code, room }) => [code, room])).toEqual([
+			['IT 11', 'LAB 5'],
+			['PE 4', 'GYM'],
+			['GEC 1', 'B 2'],
+			['NSTP', 'CAS']
+		]);
+	});
+
+	it('knows short rooms below codes of which some have no number', () => {
+		const time = '7:00 AM - 10:00 AM';
+		const { meetings } = read([
+			...head,
+			...card(20, 100, time, 'IT 11', 'LAB 5'),
+			...card(320, 100, time, 'NSTP', 'CAS'),
+			...card(620, 100, time, 'GEC-STS', 'B 2')
+		])!;
+		expect(meetings.map(({ code, room }) => [code, room])).toEqual([
+			['IT 11', 'LAB 5'],
+			['NSTP', 'CAS'],
+			['GEC-STS', 'B 2']
+		]);
+	});
+
+	it('takes short names below a code for names', () => {
+		const time = '7:00 AM - 10:00 AM';
+		const { meetings } = read([
+			...head,
+			...card(20, 100, time, 'IT 11', 'NETWORKS 2'),
+			...card(320, 100, time, 'PE 4', 'DANCE'),
+			...card(620, 100, time, 'GEC 1', 'ETHICS')
+		])!;
+		expect(meetings.map(({ name, room }) => [name, room ?? null])).toEqual([
+			['NETWORKS 2', null],
+			['DANCE', null],
+			['ETHICS', null]
+		]);
 	});
 
 	it('strips marks around the writing, and a bracket without its other half', () => {
@@ -224,6 +271,39 @@ describe('a week with lines', () => {
 		expect(blocks[0]).toEqual(['Monday', '8:00 AM - 9:00 AM', true]);
 		expect(blocks[4]).toEqual(['Monday', '12:00 PM - 1:00 PM', true]);
 		expect(blocks[6]).toEqual(['Tuesday', '9:00 AM - 11:00 AM', true]);
+	});
+
+	it('finds the times beside the rows that were hard to read or not seen', () => {
+		const rules = { ...page(), across: every.map(({ y }) => y) };
+		expect(weakTimes([...days, ...hours], rules)).toEqual([]);
+		const some = [
+			...side('8:00 - 9:00', '00000', '', 'LUNCH', '12:00 - 1:00'),
+			...cell(1, 1, 'IT 11')
+		];
+		const weak = weakTimes([...days, ...some], rules);
+		expect(weak.map(({ box }) => box.y0 > top(1) && box.y1 < top(4))).toEqual([true, true, true]);
+		expect(weak.every(({ box }) => box.x0 >= 0 && box.x1 <= 200)).toBe(true);
+		expect(weak.map(({ words }) => words.map(({ text }) => text))).toEqual([
+			['00000'],
+			[],
+			['LUNCH']
+		]);
+	});
+
+	it('looks for no times without the days of a week', () => {
+		expect(weakTimes(side('8:00', '', '10:00'), { ...page(), across: [50, 150, 250] })).toEqual([]);
+	});
+
+	it('tells days apart that stand close together', () => {
+		const close = [...at(330, 15, 'Monday'), ...at(405, 15, 'Tuesday'), ...at(490, 15, 'Friday')];
+		const narrow = { strokes: every, down: [0, 320, 400, 480, 580], tone: paper() };
+		const found = blocksOf([...close, ...hours], narrow)!;
+		expect([...new Set(found.map(({ day }) => day))]).toEqual(['Monday', 'Tuesday', 'Friday']);
+	});
+
+	it('leaves a list in which a class names its days', () => {
+		const row = [...at(0, 400, 'IT 11'), ...at(300, 400, 'Mon Wed Fri'), ...at(600, 400, 'GYM')];
+		expect(blocksOf([...row, ...hours], page())).toBeNull();
 	});
 
 	it('reads times whose parts stand in cells of their own, with or without a dash', () => {

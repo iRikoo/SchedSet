@@ -38,3 +38,11 @@ export function formatRange(start: number, end: number): string {
 export function formatDays(days: readonly Day[]): string {
 	return days.map((day) => DAY_SHORT[day]).join(', ');
 }
+
+/** Four days or more in a row are easier to take in as "Mon – Fri" */
+export function formatSpan(days: readonly Day[]): string {
+	const [first, last] = [days[0], days.at(-1)];
+	if (first === undefined || last === undefined) return '';
+	const inRow = days.every((day, i) => day === first + i);
+	return inRow && days.length > 3 ? `${DAY_SHORT[first]} – ${DAY_SHORT[last]}` : formatDays(days);
+}

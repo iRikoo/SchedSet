@@ -626,6 +626,39 @@ export function pieceOf({ width, height, data }: Gray, box: Box): Gray | null {
 }
 
 /**
+ * The shapes of ink in a box that have empty columns between them, from left to right. Each is as
+ * small as its ink. A shape that the box cuts through is taken whole, because boxes are a bit off.
+ */
+export function glyphsIn({ width, height, data }: Gray, box: Box): Box[] {
+	const [top, bottom] = [Math.max(0, Math.floor(box.y0)), Math.min(height, Math.ceil(box.y1))];
+	const inked = (x: number) => {
+		for (let y = top; y < bottom; y++) if (data[y * width + x]! < 110) return true;
+		return false;
+	};
+	let left = Math.max(0, Math.floor(box.x0));
+	let right = Math.min(width, Math.ceil(box.x1));
+	while (left > 0 && left < width && inked(left) && inked(left - 1)) left--;
+	while (right > 0 && right < width && inked(right - 1) && inked(right)) right++;
+	const found: Box[] = [];
+	let last: Box | null = null;
+	for (let x = left; x < right; x++) {
+		let [y0, y1] = [bottom, top];
+		for (let y = top; y < bottom; y++) {
+			if (data[y * width + x]! >= 110) continue;
+			y0 = Math.min(y0, y);
+			y1 = y + 1;
+		}
+		if (y0 >= y1) last = null;
+		else if (last) {
+			last.x1 = x + 1;
+			last.y0 = Math.min(last.y0, y0);
+			last.y1 = Math.max(last.y1, y1);
+		} else found.push((last = { x0: x, y0, x1: x + 1, y1 }));
+	}
+	return found;
+}
+
+/**
  * Cuts out the writing in a part of a cleaned picture, with white around it. `stretch` pulls letters
  * apart that stand too close, and a `bend` above 1 makes them thinner. null when there is none.
  */

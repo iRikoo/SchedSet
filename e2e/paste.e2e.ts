@@ -50,7 +50,12 @@ test('AM and PM are asked once for the mornings and once for the afternoons', as
 	await expect(page.getByText('4 classes read. 4 need a check.')).toBeVisible();
 	const morning = page.getByRole('region', { name: /2 classes start in the morning/ });
 	await expect(morning.getByRole('listitem')).toHaveCount(2);
-	await expect(morning).toContainText('IT 1 · Mon · 7:30 – 9:00 AM');
+	const first = morning.getByRole('listitem').first();
+	await expect(first).toContainText(/IT 1\s+Mon · 7:30 – 9:00 AM/);
+	await expect(first).toContainText('Written as “7:30-9:00”');
+	// The card does not ask the same thing again
+	await expect(page.getByText('Asked above: time')).toHaveCount(4);
+	await expect(page.getByText(/No AM or PM in/)).toHaveCount(0);
 	await morning.getByRole('button', { name: 'Yes, morning' }).click();
 	await expect(morning).toHaveCount(0);
 

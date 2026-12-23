@@ -4,6 +4,7 @@ import {
 	isWrapped,
 	linesFromWords,
 	mergeWords,
+	partDigits as partOnPage,
 	repair,
 	weakCells,
 	type Rules,
@@ -51,6 +52,15 @@ describe('linesFromWords', () => {
 	it('joins the words of a line, whatever their order', () => {
 		const words = [...line(100, 'Tuesday'), ...line(40, 'HCI - 9:30am to 11:30am').reverse()];
 		expect(cells(words)).toEqual([['HCI - 9:30am to 11:30am'], ['Tuesday']]);
+	});
+
+	it('is not misled by digits that hang below their line', () => {
+		const below = [200, 500, 800, 1100].flatMap((x, i) => {
+			const [letters, digit] = line(100 + i * 50, `${x}@IS ${x + 34}@5`);
+			return [letters!, { ...digit!, y0: digit!.y0 + 7, y1: digit!.y1 + 7 }];
+		});
+		const words = [...line(0, '200@MON 500@TUE 800@WED 1100@THU'), ...below];
+		expect(cells(words)[0]).toEqual(['MON', 'TUE', 'WED', 'THU']);
 	});
 
 	it('follows lines that lean', () => {
@@ -457,5 +467,130 @@ describe('classes from a photo', () => {
 		expect(read(words)).toMatchObject([
 			{ code: 'RIZAL', days: [1, 3], start: 540, flags: [{ kind: 'unclear', field: 'code' }] }
 		]);
+	});
+});
+
+describe('partDigits', () => {
+	/**
+	 * Letters are drawn as solid bars, 14 wide and 20 tall, with this much paper after each. Below
+	 * them is another word, whose letters stand 3 apart, or `usual`.
+	 */
+	const drawOn = (usual: number, ...gaps: number[]) => {
+		const picture = { width: 300, height: 80, data: new Uint8ClampedArray(24_000).fill(255) };
+		const line = (top: number, between: number[]) => {
+			let x = 10;
+			for (const gap of [...between, 0]) {
+				for (let y = top; y < top + 20; y++) picture.data.fill(0, y * 300 + x, y * 300 + x + 14);
+				x += 14 + gap;
+			}
+		};
+		line(10, gaps);
+		line(
+			50,
+			Array.from({ length: 10 }, () => usual)
+		);
+		return picture;
+	};
+	const draw = (...gaps: number[]) => drawOn(3, ...gaps);
+	const partDigits = (picture: ReturnType<typeof draw>, words: Word[]) =>
+		partOnPage(picture, words, [...words, { ...word('DEPARTMENTO', 10, 290), y0: 50, y1: 70 }]);
+	const word = (text: string, x0: number, x1: number, confidence = 60): Word => ({
+		text,
+		confidence,
+		x0,
+		x1,
+		y0: 10,
+		y1: 30
+	});
+	const read = (words: Word[]) => words.map(({ text, confidence }) => [text, confidence]);
+
+	it('parts a number from its letters where there is a space', () => {
+		const words = partDigits(draw(3, 10), [word('ITS', 9, 66, 91)]);
+		expect(words).toEqual([word('IT', 10, 41, 91), word('5', 51, 65, 91)]);
+	});
+
+	it('is sure of a number with a clear space, though the word was not', () => {
+		expect(read(partDigits(draw(3, 10), [word('PES', 10, 65)]))).toEqual([
+			['PE', 80],
+			['5', 80]
+		]);
+	});
+
+	it.each([
+		['5S', 'IT', '5', draw(3, 10)],
+		['s', 'IT', '5', draw(3, 10)],
+		['SS', 'A', '55', draw(10, 3)],
+		['55S', 'A', '55', draw(10, 3)]
+	])('takes a glyph read twice for one: %s', (tail, letters, digits, picture) => {
+		const words = partDigits(picture, [word(letters + tail, 10, 65)]);
+		expect(words.map(({ text }) => text)).toEqual([letters, digits]);
+	});
+
+	it.each([
+		['CSS', 'CS', draw(3, 10)],
+		['CS5S', 'CS', draw(3, 10)],
+		['SSS', 'SS', draw(3, 10)]
+	])('looks for the space on either side of an S: %s', (text, letters, picture) => {
+		const words = partDigits(picture, [word(text, 10, 65)]);
+		expect(words.map((one) => one.text)).toEqual([letters, '5']);
+	});
+
+	it('mends a number that was already parted from its letters', () => {
+		const words = [word('IT', 10, 41), word('5S', 51, 65)];
+		expect(read(partDigits(draw(3, 10), words))).toEqual([
+			['IT', 80],
+			['5', 80]
+		]);
+	});
+
+	it('mends it across the wide space of a typewriter font', () => {
+		const words = [word('IT', 10, 41), word('5S', 70, 84)];
+		expect(read(partDigits(draw(3, 29), words))).toEqual([
+			['IT', 80],
+			['5', 80]
+		]);
+	});
+
+	it('still asks about an S that stands alone', () => {
+		const words = [word('RM', 10, 41), word('S', 51, 65, 55)];
+		expect(read(partDigits(draw(3, 10), words))).toEqual([
+			['RM', 60],
+			['5', 55]
+		]);
+		const sure = [word('CRUZ', 10, 75, 95), word('S', 85, 99, 95)];
+		expect(partDigits(draw(3, 3, 3, 10), sure)).toEqual(sure);
+	});
+
+	it.each([
+		['even gaps', 'ITS', draw(3, 3)],
+		['a gap not much wider than the others', 'ITS', draw(6, 8)],
+		['a narrow gap in a short word', 'AS', draw(4)],
+		['letters that touch', 'ITS', draw(0, 10)],
+		['more glyphs after the space than digits', 'IT5S', draw(3, 10, 3)],
+		['days', 'MWS', draw(3, 10)],
+		['days', 'TTHS', draw(3, 3, 10)],
+		['a name', 'Its', draw(3, 10)],
+		['no ink', 'ITS', draw()],
+		['a small s for many', 'CDs', draw(3, 3)],
+		['letters set as wide as all others', 'ES', drawOn(8, 8)],
+		['a 5 of its own after the S', 'ITS5', draw(3, 10)]
+	])('leaves a word with %s as it was', (_, text, picture) => {
+		const words = [word(text, 10, 90)];
+		expect(partDigits(picture, words)).toEqual(words);
+	});
+
+	it('leaves letters that have their number already', () => {
+		const words = [word('IS', 10, 34), word('1', 44, 58)];
+		expect(partDigits(draw(10, 10), words)).toEqual(words);
+	});
+
+	it('leaves a word alone when little else shows how far letters stand apart', () => {
+		const words = [word('ITS', 10, 66)];
+		expect(partOnPage(draw(3, 10), words)).toEqual(words);
+	});
+
+	it('leaves a list of days as it was', () => {
+		const words = [word('M', 10, 24), word('W', 27, 41), word('S', 51, 65)];
+		expect(partDigits(draw(3, 10), words)).toEqual(words);
 	});
 });

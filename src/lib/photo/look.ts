@@ -2,13 +2,14 @@ import { distance } from '../reading/tidy.ts';
 import type { Column } from '../reading/columns.ts';
 import { readDays } from '../reading/days.ts';
 import { cutOut, doubled, EDGE, pieceOf, type Cleaned, type Gray } from './pixels.ts';
-import { blocksOf, weakBlocks } from './week.ts';
+import { blocksOf, isTimeLabel, weakBlocks, weakTimes } from './week.ts';
 import {
 	dayIn,
 	isWrapped,
 	median,
 	mergeWords,
 	mid,
+	partDigits,
 	repair,
 	SURE,
 	tall,
@@ -135,6 +136,12 @@ export function isClearer(seen: readonly Word[], before: readonly Word[]): boole
 	return now > then * 2 || (now >= then * 0.8 && worst(seen) > worst(before));
 }
 
+/** How a closer look stretches the writing, and how much thinner it makes it */
+const LOOKS = [
+	[1.6, 2.5],
+	[1.3, 1]
+] as const;
+
 /** More cells than this would take too long */
 const MOST = 60;
 
@@ -160,6 +167,22 @@ export async function findWords(picture: Cleaned, recognize: Recognize): Promise
 	if (timed && missesDays(words)) {
 		words = withPaleDays(words, await recognize(picture.light, 'loose'));
 	}
+	// Before anything is judged by how sure it is: a lost space can look very sure
+	words = partDigits(picture, words);
+	for (const { words: seen, box } of weakTimes(words, picture).slice(0, MOST)) {
+		const looks: Reading[] = [];
+		for (const [stretch, bend] of LOOKS) {
+			const cell = cutOut(picture, box, stretch, bend);
+			if (cell) looks.push(readingOf(await recognize(cell, 'line')));
+		}
+		const { text, confidence } = settle('time', readingOf(seen), looks);
+		if (!isTimeLabel(text)) continue;
+		const { x0, x1 } = box;
+		const [y0, y1] = seen.length
+			? [Math.min(...seen.map((word) => word.y0)), Math.max(...seen.map((word) => word.y1))]
+			: [(box.y0 + box.y1) / 2 - 12, (box.y0 + box.y1) / 2 + 12];
+		words = [...words.filter((word) => !seen.includes(word)), { text, confidence, x0, y0, x1, y1 }];
+	}
 	const ruled = blocksOf(words, picture);
 	const blocks = (ruled ?? weakBlocks(words, picture)).slice(0, 2 * MOST);
 	const small = median(words.map(tall)) < 26;
@@ -175,24 +198,26 @@ export async function findWords(picture: Cleaned, recognize: Recognize): Promise
 			const [x, y] = [(word.x0 + word.x1) / 2, (word.y0 + word.y1) / 2];
 			return x0 < x && x < x1 && y0 < y && y < y1;
 		};
-		if (!seen.length || (!ruled && !isClearer(seen, words.filter(inside)))) continue;
-		words = [
-			...words.filter((word) => !inside(word)),
-			...seen.map((word) => ({
+		// Back to where they stand on the page
+		const placed = partDigits(
+			picture,
+			seen.map((word) => ({
 				...word,
 				x0: word.x0 / size + left,
 				x1: word.x1 / size + left,
 				y0: word.y0 / size + top,
 				y1: word.y1 / size + top
-			}))
-		];
+			})),
+			words
+		);
+		if (!seen.length || (!ruled && !isClearer(placed, words.filter(inside)))) continue;
+		words = [...words.filter((word) => !inside(word)), ...placed];
 	}
 	if (blocks.length) return words;
 	for (const { holds, words: seen, box } of weakCells(words, picture).slice(0, MOST)) {
 		const looks: Reading[] = [];
 		for (const [stretch, bend] of [
-			[1.6, 2.5],
-			[1.3, 1],
+			...LOOKS,
 			// A day of one letter is easily overlooked
 			...(seen.length ? [] : [[1, 1] as const])
 		] as const) {

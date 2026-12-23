@@ -116,3 +116,46 @@ it('looks again at a weak cell only, and puts what it finds in its place', async
 	expect(code.map(({ text }) => text)).toEqual(['IT', '11']);
 	expect(code.every(({ confidence }) => confidence < 80)).toBe(true);
 });
+
+it('looks again at a time beside a week, and only takes it when it is one', async () => {
+	const blank: Gray = { width: 1000, height: 500, data: new Uint8ClampedArray(500_000).fill(255) };
+	for (const y of [182, 282, 382]) {
+		for (let row = y; row < y + 18; row++) blank.data.fill(0, row * 1000 + 20, row * 1000 + 120);
+	}
+	const at = (text: string, x0: number, y0: number, confidence = 95): Word => ({
+		text,
+		confidence,
+		x0,
+		y0,
+		x1: x0 + text.length * 10,
+		y1: y0 + 20
+	});
+	const across = [0, 80, 160, 240, 340, 440];
+	const page = [
+		...[at('MON', 300, 30), at('TUE', 550, 30), at('WED', 800, 30)],
+		...[at('7:00-8:00', 20, 110), at('00000', 20, 180, 13), at('LUNCH', 20, 280)],
+		...[at('10:00-11:00', 20, 380), at('IT', 300, 180), at('11', 330, 180)]
+	];
+	const looks = ['8:00-9:00', '8:00-9:00', 'LUNCH', 'LUNCH'];
+	const strokes = across.map((y) => ({ y, x0: 0, x1: 1000 }));
+	const words = await findWords(
+		{
+			...blank,
+			across,
+			down: [0, 200, 450, 700, 999],
+			spans: [],
+			strokes,
+			tone: blank,
+			light: blank
+		},
+		async (_, mode) =>
+			mode === 'line'
+				? [at(looks.shift()!, 14, 14, 90)]
+				: mode === 'block' && looks.length === 4
+					? page
+					: []
+	);
+	expect(words.map(({ text }) => text)).toContain('8:00-9:00');
+	expect(words.map(({ text }) => text)).toContain('LUNCH');
+	expect(words.map(({ text }) => text)).not.toContain('00000');
+});

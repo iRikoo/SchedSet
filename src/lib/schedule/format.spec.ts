@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDays, formatRange, formatTime } from './format.ts';
+import { formatDays, formatRange, formatSpan, formatTime } from './format.ts';
 
 describe('formatTime', () => {
 	it.each([
@@ -30,5 +30,17 @@ describe('formatDays', () => {
 	it('uses short names', () => {
 		expect(formatDays([1, 3])).toBe('Tue, Thu');
 		expect(formatDays([6])).toBe('Sun');
+	});
+});
+
+describe('formatSpan', () => {
+	it.each([
+		[[0, 1, 2, 3, 4], 'Mon – Fri'],
+		[[0, 1, 2, 3], 'Mon – Thu'],
+		[[0, 1, 2], 'Mon, Tue, Wed'],
+		[[0, 1, 3, 4], 'Mon, Tue, Thu, Fri'],
+		[[5], 'Sat']
+	] as const)('%j is %s', (days, text) => {
+		expect(formatSpan(days)).toBe(text);
 	});
 });

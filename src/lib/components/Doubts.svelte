@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatDays, formatRange } from '#lib/schedule/format.ts';
+	import { formatRange, formatSpan } from '#lib/schedule/format.ts';
 	import type { Meeting } from '#lib/schedule/types.ts';
 	import type { DoubtGroup } from './editor/doubt-groups.ts';
 
@@ -10,15 +10,18 @@
 	}
 	let { groups, onyes, oneach }: Props = $props();
 
-	const about = (m: Meeting) =>
-		[
-			m.code || 'No code',
-			m.days ? formatDays(m.days) : 'No days',
-			m.start !== null && m.end !== null ? formatRange(m.start, m.end) : 'No time',
-			m.room
-		]
-			.filter(Boolean)
-			.join(' · ');
+	const daysOf = (m: Meeting) => (m.days ? formatSpan(m.days) : 'No days');
+	const timeOf = (m: Meeting) =>
+		m.start !== null && m.end !== null ? formatRange(m.start, m.end) : 'No time';
+
+	/** What to compare. The room only matters when the question is about everything. */
+	const parts = (m: Meeting, { kind }: DoubtGroup) => {
+		const isPart = kind === 'missing-ampm' || kind === 'ambiguous-day';
+		return [daysOf(m), timeOf(m), ...(isPart || !m.room ? [] : [m.room])];
+	};
+	/** How it stood in the schedule, to compare with how it was read */
+	const written = (m: Meeting, { kind }: DoubtGroup) =>
+		kind === 'pairing' ? '' : m.flags.find((f) => f.kind === kind && !f.confirmed)?.raw;
 </script>
 
 {#each groups as group (group.id)}
@@ -38,7 +41,14 @@
 		</h3>
 		<ul>
 			{#each group.classes as m (m.id)}
-				<li>{about(m)}</li>
+				{const raw = $derived(written(m, group))}
+				<li>
+					<strong>{m.code || 'No code'}</strong>
+					<span class="read">
+						{#each parts(m, group) as part, i (i)}{#if i}{' · '}{/if}<span>{part}</span>{/each}
+					</span>
+					{#if raw}<span class="raw">Written as “{raw}”</span>{/if}
+				</li>
 			{/each}
 		</ul>
 		<div class="actions">
@@ -74,15 +84,41 @@
 		color: var(--warning-text);
 	}
 
+	/* The codes stand in a column of their own */
 	ul {
+		display: grid;
+		grid-template-columns: fit-content(40%) minmax(0, 1fr);
+		column-gap: 14px;
 		margin-top: 8px;
-		font-size: 0.9375rem;
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
 
 	li {
-		padding-block: 4px;
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+		align-items: baseline;
+		padding-block: 10px;
+	}
+
+	li + li {
+		border-top: 1px solid var(--line);
+	}
+
+	strong {
+		font-weight: 600;
+	}
+
+	/* A line may end between two parts, but not in the middle of a time */
+	.read span {
+		display: inline-block;
+	}
+
+	.raw {
+		grid-column: 2;
+		color: var(--text-muted);
+		font-size: 0.9375rem;
 	}
 
 	.actions {

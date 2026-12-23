@@ -108,6 +108,9 @@ const looksLikeRoom = (text: string) =>
 	/^\d{3,5}(?:-[A-Z\d]{1,3})?$/i.test(text) ||
 	/^[\p{L}. ]+\d{2,5}\b/u.test(text);
 
+/** LAB 5, B 2 and CAS. It may be anything, unless it stands where the others have their room. */
+const SHORT_ROOM = /^(?!(?:LEC|LAB)$)[A-Z]{1,5}(?:[ -]?\d{1,3}[A-Z]?)?$/;
+
 /** Mr. Cruz. In slanted letters it may be read as Myr. or Mpr. */
 const TITLED = /^(?:(?:mr|ms|mrs|dr|prof|engr|atty|sir|sr)\b|m\p{L}{0,2}[rs]\.)(?!\.? ?ed\b)/iu;
 /** J. Santos, Prof. Cruz */
@@ -144,6 +147,8 @@ function withoutTeachers(all: readonly string[]): Named {
 
 /** GEC ART, ECJE */
 const SHORT = /^(?=.{2,8}$)[A-Z]{2,5}(?: [A-Z]{1,5})?$/;
+const isShortCode = (text: string) =>
+	takeCode(text)?.rest === '' || SHORT.test(text.replace('-', ' '));
 const isCapital = (text: string) => text === text.toUpperCase();
 
 /** Whether the first line is a code, and the name of the class only begins on the next one */
@@ -170,7 +175,14 @@ function tableOf(entries: readonly Entry[], cells = false): Line[] {
 	);
 	// "Malvar B" doesn't look like a room, but it stands where the others have theirs
 	const last = named.filter(({ texts }) => texts.length > 1).map(({ texts }) => texts.at(-1)!);
-	const roomLast = last.filter(looksLikeRoom).length > last.length * 0.6;
+	const pairs = named.filter(({ texts }) => texts.length === 2).map(({ texts }) => texts[0]!);
+	const codes = pairs.filter((text) => takeCode(text)?.rest === '');
+	// NSTP and GEC-STS, beside others that have a number
+	const underCode = codes.length >= pairs.length / 3 ? pairs.filter(isShortCode) : [];
+	const isShort = (text: string) => looksLikeRoom(text) || SHORT_ROOM.test(text);
+	const roomLast =
+		last.filter(looksLikeRoom).length > last.length * 0.6 ||
+		(underCode.length > last.length / 2 && last.filter(isShort).length > last.length * 0.6);
 	const taught = named.filter(({ teacher }) => teacher);
 	const roomBelow = taught.filter(({ below }) => below === 1).length > taught.length * 0.6;
 	const teacherNext =
@@ -229,7 +241,17 @@ const dayOf = (cell: readonly Word[]) => {
 /** The headings of a week whose days stand side by side, from the left */
 function daysAcross(rows: readonly Word[][][]): Word[][] | null {
 	const head = rows
-		.map((cells) => cells.filter(dayOf))
+		.map((cells) => {
+			// In narrow columns, the days may stand as close as the words of one cell
+			const parted = cells.flatMap((cell) =>
+				cell.every(({ text }) => dayIn(text)) ? cell.map((word) => [word]) : [cell]
+			);
+			const days = parted.filter(dayOf);
+			// In a list, other things stand beside them
+			return parted.length > cells.length && parted.length - days.length > 1
+				? cells.filter(dayOf)
+				: days;
+		})
 		.find((cells) => new Set(cells.map(dayOf)).size >= 3);
 	return head?.sort((a, b) => a[0]!.x0 - b[0]!.x0) ?? null;
 }
@@ -379,6 +401,40 @@ export function blocksOf(found: readonly Word[], { strokes, down }: Page): Block
 			return [{ x0, y0, x1, y1, day, time, sure: read.sure && clear }];
 		});
 	});
+}
+
+/** Whether a text is nothing but a time, or two */
+export const isTimeLabel = (text: string) => LABEL.test(text) && clocksIn(text).length > 0;
+
+/**
+ * The cells beside the rows of a week with lines where no clear time was read. They are small and all
+ * alike, and without them nothing in the week has a time.
+ */
+export function weakTimes(
+	found: readonly Word[],
+	{ across, down }: Pick<Cleaned, 'across' | 'down'>
+): { words: Word[]; box: Box }[] {
+	const words = usable(found);
+	const head = daysAcross(rowsOf(words).map((row) => cellsOf(row)));
+	if (!head) return [];
+	const first = center(boxOf(head[0]!));
+	const top = Math.max(...head.map((cell) => median(cell.map(mid))));
+	const right = down.filter((x) => x < first).at(-1);
+	if (right === undefined) return [];
+	const left = down.filter((x) => x < right).at(-1) ?? 0;
+	const rules = across.filter((y) => y > top);
+	const cells = rules.slice(1).map((y1, i) => {
+		const box = { x0: left + 4, y0: rules[i]! + 4, x1: right - 4, y1: y1 - 4 };
+		const inside = (word: Word) =>
+			center(word) > left && center(word) < right && mid(word) > rules[i]! && mid(word) < y1;
+		return { words: found.filter(inside), box };
+	});
+	const isClear = ({ words }: { words: Word[] }) =>
+		words.length > 0 &&
+		words.every(({ confidence }) => confidence >= SURE) &&
+		isTimeLabel(join(inOrder(words, median(words.map(tall)))));
+	// Without a single time beside it, this may be something else
+	return cells.some(isClear) ? cells.filter((cell) => !isClear(cell)) : [];
 }
 
 /** A line that is only a time: (2:30 - 2:50) */

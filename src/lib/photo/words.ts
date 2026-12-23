@@ -1,8 +1,8 @@
 import { inferColumns } from '../reading/infer.ts';
 import { columnOf, readHeader, type Column } from '../reading/columns.ts';
-import { readDays } from '../reading/days.ts';
+import { isDayCode, readDays } from '../reading/days.ts';
 import type { Line } from '../reading/types.ts';
-import type { Box, Cleaned, Span } from './pixels.ts';
+import { glyphsIn, type Box, type Cleaned, type Gray, type Span } from './pixels.ts';
 
 /** A word found in a picture, and where it stands */
 export interface Word extends Box {
@@ -44,6 +44,133 @@ export function repair(text: string): string {
 			// R2O4
 			.replace(/(?<=\d)[oO](?=\d)/g, '0')
 	);
+}
+
+/** A 5 after a space is taken for an S, so that "IT 5" becomes "ITS". Also read twice, as 5S. */
+const FIVES = /^(?:S55|55S|5S5|SS5|5S|S5|SS|S)$/;
+/** A space is at least this share of the height of the writing. Between letters there is less. */
+const SPACE = 0.3;
+/** And this many times as wide as the widest gap between the other letters */
+const WIDER = 1.5;
+/** And by this share of the height wider than letters stand apart elsewhere, as some are set wide */
+const BEYOND = 0.15;
+/** A number read by itself belongs to the letters before it. A space of a typewriter is this wide. */
+const BESIDE = 1.6;
+
+/**
+ * The glyphs of a word, when there is one for every letter and digit it should have. Fewer means that
+ * some touch, and more that the box holds something else: then the picture proves nothing.
+ */
+function lettersOf(picture: Gray, word: Box, count: number): Box[] | null {
+	const glyphs = glyphsIn(picture, word);
+	const high = Math.max(0, ...glyphs.map(({ y0, y1 }) => y1 - y0));
+	const whole = glyphs.every(({ y0, y1 }) => y1 - y0 >= high * 0.7);
+	return glyphs.length === count && high >= 8 && whole ? glyphs : null;
+}
+
+/** The widest that letters stand apart in this writing, as a share of its height, but for a few */
+function spacingOf(picture: Gray, words: readonly Word[]): number | null {
+	const gaps = words.flatMap((word) => {
+		const text = repair(word.text);
+		// What may hold a lost space tells nothing
+		if (!/^[A-Z\d]{2,}$/.test(text) || /S5?$/.test(text)) return [];
+		const glyphs = lettersOf(picture, word, text.length) ?? [];
+		const high = Math.max(...glyphs.map(({ y0, y1 }) => y1 - y0));
+		return glyphs.slice(1).map((glyph, i) => (glyph.x0 - glyphs[i]!.x1) / high);
+	});
+	if (gaps.length < 10) return null;
+	return gaps.sort((a, b) => a - b)[Math.floor(gaps.length * 0.9)]!;
+}
+
+/** Every way to part a word into letters and a misread number. CSS may be CS 5 or C 55. */
+const readingsOf = (text: string) =>
+	Array.from({ length: Math.min(6, text.length) }, (_, at) => ({
+		letters: text.slice(0, at),
+		tail: text.slice(at)
+	}))
+		.filter(({ letters, tail }) => /^[A-Z]*$/.test(letters) && FIVES.test(tail))
+		// ITS5 may well be ITS 5
+		.filter(({ letters, tail }) => !letters || !/S5/.test(tail))
+		// S, 5S and S5 are one glyph seen on the page. Two of them make 55.
+		.map((one) => ({ ...one, digits: one.tail.length > 2 || one.tail === 'SS' ? '55' : '5' }));
+
+/** No single letter or digit is this much wider than it is high. Two that touch may be. */
+const isOne = ({ x0, x1, y0, y1 }: Box) => x1 - x0 <= (y1 - y0) * 0.95;
+
+/**
+ * Looks in the picture for the space that was lost before a number, and mends the words. Where the
+ * picture does not show it clearly, they stay as they were, and so does how sure they are. How far
+ * apart letters stand is told by all words of the `page`.
+ */
+export function partDigits(picture: Gray, words: readonly Word[], page = words): Word[] {
+	const out: Word[] = [];
+	const usual = spacingOf(picture, page);
+	if (usual === null) return [...words];
+	/** IS 1 has its number already */
+	const isNumbered = (word: Word) =>
+		words.some(
+			(other) =>
+				/^\d/.test(other.text) &&
+				other.x0 > word.x0 &&
+				other.x0 - word.x1 < tall(word) * BESIDE &&
+				Math.abs(mid(other) - mid(word)) < tall(word) / 2
+		);
+	for (const word of words) {
+		// A 5 may also be taken for a small s
+		const text = repair(word.text).replace(/^([A-Z]{0,5})s$/, '$1S');
+		const isDays = text.length > 1 && isDayCode(text);
+		const readings = isDays || isNumbered(word) ? [] : readingsOf(text);
+		const split = readings.flatMap(({ letters, digits }) => {
+			if (!letters) return [];
+			const glyphs = lettersOf(picture, word, letters.length + digits.length);
+			if (!glyphs || !glyphs.slice(letters.length).every(isOne)) return [];
+			const gaps = glyphs.slice(1).map((glyph, i) => glyph.x0 - glyphs[i]!.x1);
+			const [space] = gaps.splice(letters.length - 1, 1);
+			const high = Math.max(...glyphs.map(({ y0, y1 }) => y1 - y0));
+			const least = high * Math.max(SPACE, usual + BEYOND);
+			if (space! < Math.max(least, ...gaps.map((gap) => gap * WIDER))) return [];
+			const part = (text: string, from: number, to: number): Word => ({
+				...word,
+				text,
+				confidence: Math.max(word.confidence, SURE),
+				x0: glyphs[from]!.x0,
+				x1: glyphs[to - 1]!.x1
+			});
+			return [[part(letters, 0, letters.length), part(digits, letters.length, glyphs.length)]];
+		})[0];
+		const lone = readings.find(({ letters }) => !letters);
+		if (split || !lone) {
+			out.push(...(split ?? [word]));
+			continue;
+		}
+		const { tail, digits } = lone;
+		// The space was seen, but not what stands after it. Only letters just before make it a number.
+		const before = out.at(-1);
+		const code = before && repair(before.text);
+		const near =
+			before &&
+			/^[A-Z]{1,5}$/.test(code!) &&
+			!isDayCode(code!) &&
+			word.x0 >= before.x1 - tall(word) * 0.2 &&
+			word.x0 - before.x1 < tall(word) * BESIDE &&
+			Math.abs(mid(word) - mid(before)) < tall(word) / 2;
+		const glyphs = near ? lettersOf(picture, word, digits.length) : null;
+		// A lone S may well be one, so it is only mended when it was doubtful anyway, and still asked about
+		const alone = tail === 'S';
+		if (
+			!glyphs?.every(isOne) ||
+			(alone && word.confidence >= SURE) ||
+			(!alone && !lettersOf(picture, before!, code!.length))
+		) {
+			out.push(word);
+		} else if (alone) {
+			out.push({ ...word, text: digits });
+		} else {
+			out[out.length - 1] = { ...before!, confidence: Math.max(before!.confidence, SURE) };
+			out.push({ ...word, text: digits, confidence: Math.max(word.confidence, SURE) });
+		}
+	}
+	return out;
 }
 
 export interface Row {
@@ -98,23 +225,31 @@ export function rowsOf(words: readonly Word[], all = words): Row[] {
 		if (!other) return [];
 		return [(other.y1 - word.y1) / Math.max(1, (other.x0 + other.x1 - word.x0 - word.x1) / 2)];
 	});
-	const slope = median(slopes);
-
-	const rows: Row[] = [];
-	const taken = new Set<Word>();
-	for (const first of sorted) {
-		if (taken.has(first)) continue;
-		const row: Word[] = [];
-		for (
-			let word: Word | null = first;
-			word && !taken.has(word);
-			word = next(word, slope, Infinity)
-		) {
-			taken.add(word);
-			row.push(word);
+	const chained = (among: readonly Word[], slope: number) => {
+		const rows: Word[][] = [];
+		const taken = new Set<Word>();
+		for (const first of among) {
+			if (taken.has(first)) continue;
+			const row: Word[] = [];
+			for (
+				let word: Word | null = first;
+				word && !taken.has(word);
+				word = next(word, slope, Infinity, among)
+			) {
+				taken.add(word);
+				row.push(word);
+			}
+			rows.push(row);
 		}
-		rows.push({ words: row, height });
-	}
+		return rows;
+	};
+	// Words that stand close say little about it: a digit that hangs below its letters looks like a
+	// lean, which grows on the way to the next column. The right one leaves the fewest rows.
+	const page = [...all].sort((a, b) => a.x0 - b.x0);
+	const leaning = median(slopes);
+	const slope = chained(page, 0).length < chained(page, leaning).length ? 0 : leaning;
+
+	const rows = chained(sorted, slope).map((words): Row => ({ words, height }));
 	const top = ({ words: [first] }: Row) => mid(first!) - slope * first!.x0;
 	return rows.sort((a, b) => top(a) - top(b));
 }
