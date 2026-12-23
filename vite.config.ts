@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => ({
 			},
 			// Naming the folder turns off the adapter's own Vercel mode. vercel.json points there instead.
 			adapter: adapter({ pages: 'build' }),
+			// 404.html is served for addresses of any depth, so its files need a full path
+			paths: { relative: false },
 			// Nothing may load from, or be sent to, another site.
 			csp: {
 				mode: 'hash',

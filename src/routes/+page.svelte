@@ -69,6 +69,18 @@
 <svelte:head>
 	<title>{site.title}</title>
 	<meta name="description" content={site.description} />
+	<link rel="canonical" href="{site.url}/" />
+
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content={site.name} />
+	<meta property="og:title" content={site.title} />
+	<meta property="og:description" content={site.description} />
+	<meta property="og:url" content="{site.url}/" />
+	<meta property="og:image" content="{site.url}/og.png" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content="Messy schedule in. Clean one out." />
+	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
 <main>
