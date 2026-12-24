@@ -148,7 +148,7 @@
 	p {
 		margin-top: 12px;
 		color: var(--text-muted);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 	}
 
 	p svg {
@@ -160,7 +160,7 @@
 
 	ul {
 		margin-top: 4px;
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 		overflow-wrap: anywhere;
 	}
 

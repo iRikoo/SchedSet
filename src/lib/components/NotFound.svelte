@@ -31,7 +31,7 @@
 	p {
 		margin-block: 16px 28px;
 		color: var(--text-muted);
-		font-size: 1.125rem;
+		font-size: var(--text-body);
 		text-wrap: balance;
 	}
 </style>

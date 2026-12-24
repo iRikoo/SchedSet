@@ -96,12 +96,25 @@
 
 	/* For doubt text and icons. daisyUI's warning color is too pale to read on white. */
 	--warning-text: #8a5000;
+	/* On buttons that delete or replace. They are never filled, so they don't look like the way on. */
+	--danger-text: #b8160a;
 
 	/* The rim around the phone in the preview */
 	--bezel: #1d1d1f;
 
 	/* Smaller input text makes iPhones zoom in */
 	--font-size-min: 1rem;
+
+	/* The only text sizes, next to the big title of a page */
+	--text-caption: 0.8125rem;
+	--text-small: 0.9375rem;
+	--text-control: 1rem;
+	--text-body: 1.0625rem;
+	--text-title-small: 1.25rem;
+	--text-title: 1.5rem;
+
+	/* 44px, and more with larger text */
+	--size-button: 2.75rem;
 
 	--content-width: 1080px;
 	--gutter: 24px;
@@ -117,7 +130,47 @@
 	/* Not none, which would cancel every other shadow it is listed with */
 	--shadow-card: 0 0 transparent;
 	--warning-text: #ff9f0a;
+	--danger-text: #ff8078;
 	--bezel: #2c2c2e;
+}
+
+/* Asked for on the device. Small text gets 7:1, and edges that are usually faint can be seen. */
+@media (prefers-contrast: more) {
+	:root {
+		--color-primary: #0055b3;
+		--color-error: #a01208;
+		--text-muted: #48484a;
+		--line: #6e6e73;
+		--card-border: var(--line);
+		--warning-text: #6b3d00;
+		--danger-text: #a01208;
+	}
+
+	[data-theme='dark'] {
+		--color-primary: #7cc0ff;
+		--color-error: #ff9a93;
+		--text-muted: #d1d1d6;
+		--line: #98989d;
+		--card-border: var(--line);
+		--bg-raised: var(--color-base-300);
+		--btn-on-card: var(--bg);
+		--warning-text: #ffb340;
+		--danger-text: #ff9a93;
+	}
+
+	.d-btn:not(.d-btn-primary, .d-btn-ghost, :disabled),
+	.d-input,
+	.d-textarea,
+	.d-checkbox,
+	.slide-thumb {
+		border: 1px solid var(--line);
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	:root {
+		--bg-glass: var(--bg);
+	}
 }
 
 @theme {
@@ -136,7 +189,7 @@
 		min-height: 100svh;
 		background: var(--bg);
 		color: var(--text);
-		font-size: 1.0625rem;
+		font-size: var(--text-body);
 		line-height: 1.5;
 		-webkit-font-smoothing: antialiased;
 	}
@@ -156,14 +209,60 @@
 	}
 }
 
-/* Buttons give a little when pressed */
+/* Small icons grow with the text beside them */
+svg[width='16'] {
+	width: 1rem;
+	height: 1rem;
+}
+
+/* Buttons give a little when pressed, and get taller when large text needs a second line */
 .d-btn {
+	flex-shrink: 1;
+	height: auto;
+	min-height: var(--size-button);
+	padding-block: 4px;
+	font-size: var(--text-control);
+	line-height: 1.25;
 	transition-property: color, background-color, border-color, box-shadow, transform, scale;
+}
+
+.d-btn-primary {
+	font-size: var(--text-body);
+}
+
+/* Deletes or replaces something */
+.d-btn.danger {
+	color: var(--danger-text);
+}
+
+/* Busy, so it can't be pressed, but its label is worth reading */
+.d-btn[aria-disabled='true']:has(.spinner) {
+	color: var(--text);
+}
+
+/* In a button, next to its label, while it is busy. Stands still for those who want less motion. */
+.spinner {
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+	border: 2px solid;
+	border-right-color: transparent;
+	border-radius: 999px;
 }
 
 /* A plain button would have the color of the dialog itself in dark mode */
 dialog {
 	--d-btn-color: var(--btn-on-card);
+}
+
+/* Options side by side. Takes --i, the picked option's place, and --n, how many. */
+.slide-track {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+	padding: 2px;
+	border-radius: 999px;
+	background: var(--bg-elevated);
 }
 
 /* The raised pill that slides to the picked option. Takes --i, the option's place, and --n, how many. */
@@ -177,6 +276,23 @@ dialog {
 	transform: translateX(calc(var(--i) * 100%));
 }
 
+/* Large text on a phone leaves no room side by side. Counts in rem, so it follows the text size, and
+   needs a container around the track. */
+@container (max-width: 14rem) {
+	.slide-track {
+		grid-template-columns: minmax(0, 1fr);
+		grid-auto-rows: 1fr;
+		border-radius: calc(var(--size-button) / 2 + 2px);
+	}
+
+	.slide-track > .slide-thumb {
+		inset: 2px 2px auto;
+		width: auto;
+		height: calc((100% - 4px) / var(--n));
+		transform: translateY(calc(var(--i) * 100%));
+	}
+}
+
 @media (prefers-reduced-motion: no-preference) {
 	.d-btn:active:not([aria-disabled='true']) {
 		scale: 0.97;
@@ -184,6 +300,10 @@ dialog {
 
 	.slide-thumb {
 		transition: transform 220ms ease-out;
+	}
+
+	.spinner {
+		animation: turn 900ms linear infinite;
 	}
 
 	/* Panels and dialogs that show up while the page is in use */
@@ -201,6 +321,12 @@ dialog {
 	from {
 		opacity: 0;
 		transform: translateY(8px);
+	}
+}
+
+@keyframes turn {
+	to {
+		rotate: 1turn;
 	}
 }
 

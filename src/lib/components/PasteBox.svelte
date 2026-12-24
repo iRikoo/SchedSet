@@ -203,7 +203,7 @@
 		<form method="dialog">
 			<button class="d-btn d-btn-ghost">Cancel</button>
 			<button type="button" class="d-btn" onclick={() => finish('add')}>Add to list</button>
-			<button type="button" class="d-btn d-btn-primary" onclick={() => finish('replace')}>
+			<button type="button" class="d-btn danger" onclick={() => finish('replace')}>
 				Replace
 			</button>
 		</form>
@@ -220,14 +220,14 @@
 	}
 
 	label:not(.d-btn) {
-		font-size: 1.0625rem;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 
 	.box p {
 		margin-top: 4px;
 		color: var(--text-muted);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 	}
 
 	textarea {
@@ -253,8 +253,15 @@
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: 12px;
 		margin-top: 12px;
+	}
+
+	/* Even widths, also where they don't fit in one row */
+	@media (max-width: 479px) {
+		.actions > * {
+			flex: 1 1 auto;
+		}
 	}
 
 	label:has(:focus-visible) {
@@ -268,7 +275,7 @@
 
 	summary {
 		padding-block: 10px;
-		line-height: 24px;
+		line-height: 1.5rem;
 		cursor: pointer;
 	}
 
@@ -289,7 +296,7 @@
 	}
 
 	dialog {
-		width: min(420px, calc(100% - 32px));
+		width: min(26.25rem, calc(100% - 32px));
 		margin: auto;
 		padding: 24px;
 		border: 1px solid var(--card-border);
@@ -304,7 +311,7 @@
 	}
 
 	dialog h3 {
-		font-size: 1.25rem;
+		font-size: var(--text-title-small);
 	}
 
 	dialog p {
@@ -316,7 +323,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: flex-end;
-		gap: 8px;
+		gap: 12px;
 		margin-top: 20px;
 	}
 </style>

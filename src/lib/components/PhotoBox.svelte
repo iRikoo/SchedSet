@@ -200,14 +200,14 @@
 
 <style>
 	h3 {
-		font-size: 1.0625rem;
+		font-size: var(--text-body);
 		letter-spacing: 0;
 	}
 
 	p {
 		margin-top: 4px;
 		color: var(--text-muted);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 	}
 
 	.stage {
@@ -305,7 +305,7 @@
 
 	.status:not(:empty) {
 		margin-top: 12px;
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 	}
 
 	.track {
@@ -328,7 +328,7 @@
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: 12px;
 		margin-top: 12px;
 	}
 </style>

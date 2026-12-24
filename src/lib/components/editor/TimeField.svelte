@@ -105,7 +105,7 @@
 
 	label {
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 		font-weight: 500;
 	}
 
@@ -122,6 +122,6 @@
 
 	p {
 		color: var(--warning-text);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 	}
 </style>

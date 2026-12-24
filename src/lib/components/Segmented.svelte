@@ -13,7 +13,7 @@
 
 <fieldset style:--n={options.length} style:--i={picked}>
 	<legend>{legend}</legend>
-	<div class="track">
+	<div class="slide-track">
 		{#if picked >= 0}<div class="slide-thumb" aria-hidden="true"></div>{/if}
 		{#each options as option (option.value)}
 			<label>
@@ -37,19 +37,17 @@
 		min-width: 0;
 	}
 
+	/* Large text: one set of options per row. The container is around the fieldsets. */
+	@container (max-width: 14rem) {
+		fieldset {
+			flex-basis: 100%;
+		}
+	}
+
 	legend {
 		margin-bottom: 6px;
 		color: var(--text-muted);
-		font-size: 0.875rem;
-	}
-
-	.track {
-		position: relative;
-		display: grid;
-		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-		padding: 2px;
-		border-radius: 999px;
-		background: var(--bg-elevated);
+		font-size: var(--text-small);
 	}
 
 	label {
@@ -74,7 +72,7 @@
 		padding-inline: 4px;
 		border-radius: 999px;
 		color: var(--text-muted);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 		font-weight: 500;
 		text-align: center;
 		transition: color 200ms ease-out;

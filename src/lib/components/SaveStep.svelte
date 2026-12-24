@@ -155,7 +155,7 @@
 
 	.files {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.25rem), 1fr));
 		gap: 16px;
 	}
 
@@ -168,13 +168,13 @@
 	}
 
 	h3 {
-		font-size: 1.0625rem;
+		font-size: var(--text-body);
 	}
 
 	.held p {
 		margin-top: 4px;
 		color: var(--text-muted);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 	}
 
 	.held button {

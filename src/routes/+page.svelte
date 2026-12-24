@@ -154,7 +154,7 @@
 	.hero p {
 		margin-top: 14px;
 		color: var(--text-muted);
-		font-size: clamp(1.0625rem, 2.2vw, 1.25rem);
+		font-size: clamp(var(--text-body), 2.2vw, var(--text-title-small));
 		text-wrap: balance;
 	}
 

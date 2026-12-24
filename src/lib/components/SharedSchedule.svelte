@@ -163,7 +163,7 @@
 		</p>
 		<div class="actions">
 			<button type="button" class="d-btn" onclick={restore}>Restore my previous schedule</button>
-			<button type="button" class="d-btn d-btn-ghost" onclick={drop}> Delete it </button>
+			<button type="button" class="d-btn d-btn-ghost danger" onclick={drop}> Delete it </button>
 		</div>
 	</div>
 {/if}
@@ -216,7 +216,7 @@
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: 12px;
 		margin-top: 12px;
 	}
 
@@ -226,7 +226,7 @@
 	}
 
 	dialog {
-		width: min(420px, calc(100% - 32px));
+		width: min(26.25rem, calc(100% - 32px));
 		margin: auto;
 		padding: 24px;
 		border: 1px solid var(--card-border);
@@ -242,7 +242,7 @@
 	}
 
 	dialog h3 {
-		font-size: 1.25rem;
+		font-size: var(--text-title-small);
 	}
 
 	dialog p {
@@ -254,7 +254,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: flex-end;
-		gap: 8px;
+		gap: 12px;
 		margin-top: 20px;
 	}
 </style>

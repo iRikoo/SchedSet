@@ -55,7 +55,7 @@
 		border-radius: 999px;
 		background: none;
 		color: var(--text-muted);
-		font-size: 0.8125rem;
+		font-size: var(--text-caption);
 		font-weight: 500;
 		cursor: pointer;
 		transition: color 200ms ease-out;
@@ -74,6 +74,13 @@
 		}
 	}
 
+	/* Large text on a narrow phone. The container is the top bar. */
+	@container (max-width: 12rem) {
+		button {
+			padding: 0 2px;
+		}
+	}
+
 	button:hover,
 	:global([data-theme-choice='light']) button[data-choice='light'],
 	:global([data-theme-choice='dark']) button[data-choice='dark'],
@@ -85,6 +92,12 @@
 		.thumb,
 		button {
 			transition: none;
+		}
+	}
+
+	@media (prefers-contrast: more) {
+		.thumb {
+			border: 1px solid var(--line);
 		}
 	}
 

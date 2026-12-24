@@ -181,6 +181,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 16px 12px;
+		/* Segmented stacks its options by this width */
+		container-type: inline-size;
 	}
 
 	.title {
@@ -191,7 +193,7 @@
 		display: block;
 		margin-bottom: 6px;
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 	}
 
 	details {
@@ -203,8 +205,8 @@
 		padding-block: 10px;
 		border-radius: 4px;
 		color: var(--color-primary);
-		font-size: 0.9375rem;
-		line-height: 24px;
+		font-size: var(--text-small);
+		line-height: 1.5rem;
 		cursor: pointer;
 	}
 
@@ -235,7 +237,7 @@
 		gap: 8px;
 		margin-top: 16px;
 		color: var(--warning-text);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 	}
 
 	.note svg {
@@ -341,7 +343,7 @@
 	.hint {
 		margin-top: 20px;
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 		text-align: center;
 	}
 </style>

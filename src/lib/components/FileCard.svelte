@@ -85,6 +85,9 @@
 			aria-label="{label}: {title}"
 			onclick={press}
 		>
+			{#if progress?.state === 'making'}
+				<span class="spinner" aria-hidden="true"></span>
+			{/if}
 			{label}
 		</button>
 		{#if ready && shareFirst}
@@ -121,19 +124,19 @@
 	}
 
 	h3 {
-		font-size: 1.0625rem;
+		font-size: var(--text-body);
 	}
 
 	.detail {
 		margin-top: 4px;
 		color: var(--text-muted);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 	}
 
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: 12px;
 		margin-top: 16px;
 	}
 
@@ -143,7 +146,7 @@
 
 	.message {
 		margin-top: 12px;
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 	}
 
 	.message:empty {

@@ -446,7 +446,7 @@
 		<p id="clear-text">You can still undo this until you close the page.</p>
 		<form method="dialog">
 			<button class="d-btn">Keep them</button>
-			<button type="button" class="d-btn d-btn-error" onclick={clear}>Delete all</button>
+			<button type="button" class="d-btn danger" onclick={clear}>Delete all</button>
 		</form>
 	</dialog>
 </div>
@@ -487,13 +487,13 @@
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: 12px;
 	}
 
 	/* A full row on a phone, so the main action is easy to hit */
 	.add {
 		flex: 1 0 100%;
-		scroll-margin-block: 90px;
+		scroll-margin-block: 5.625rem;
 	}
 
 	@media (min-width: 480px) {
@@ -505,7 +505,7 @@
 
 	.note {
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 	}
 
 	.note:empty {
@@ -567,7 +567,7 @@
 	}
 
 	dialog {
-		width: min(360px, calc(100% - 32px));
+		width: min(22.5rem, calc(100% - 32px));
 		margin: auto;
 		padding: 24px;
 		border: 1px solid var(--card-border);
@@ -582,7 +582,7 @@
 	}
 
 	dialog h3 {
-		font-size: 1.25rem;
+		font-size: var(--text-title-small);
 	}
 
 	dialog p {
@@ -594,7 +594,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: flex-end;
-		gap: 8px;
+		gap: 12px;
 		margin-top: 20px;
 	}
 

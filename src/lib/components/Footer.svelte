@@ -16,18 +16,22 @@
 	footer {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		justify-content: center;
-		gap: 8px 20px;
+		gap: 0 20px;
 		width: 100%;
 		max-width: calc(var(--content-width) + 2 * var(--gutter));
 		margin-inline: auto;
 		padding: 24px var(--gutter);
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 	}
 
 	a {
 		position: relative;
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--size-button);
 		border-radius: 4px;
 		color: inherit;
 		text-decoration: underline;

@@ -43,7 +43,7 @@
 	legend {
 		margin-bottom: 6px;
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 		font-weight: 500;
 	}
 
@@ -58,9 +58,16 @@
 		gap: 6px;
 	}
 
-	@container (min-width: 344px) {
+	@container (min-width: 21.5rem) {
 		.days {
 			grid-template-columns: repeat(7, 1fr);
+		}
+	}
+
+	/* With large text on a small phone, four day names don't fit either */
+	@container (max-width: 9rem) {
+		.days {
+			grid-template-columns: repeat(3, 1fr);
 		}
 	}
 
@@ -71,7 +78,7 @@
 		border-radius: 999px;
 		background: var(--bg);
 		color: var(--text);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 		font-weight: 500;
 		cursor: pointer;
 		transition:

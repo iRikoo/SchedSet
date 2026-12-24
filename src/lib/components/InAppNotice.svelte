@@ -50,7 +50,7 @@
 
 <style>
 	aside {
-		max-width: 560px;
+		max-width: 35rem;
 		margin: 0 auto 48px;
 		padding: 20px;
 		border-radius: var(--radius-box);
@@ -58,7 +58,7 @@
 	}
 
 	h2 {
-		font-size: 1.125rem;
+		font-size: var(--text-body);
 	}
 
 	p {
@@ -73,6 +73,6 @@
 	.steps {
 		margin-top: 12px;
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 	}
 </style>

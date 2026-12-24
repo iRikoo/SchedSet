@@ -44,6 +44,7 @@
 		justify-content: space-between;
 		gap: 12px;
 		margin-bottom: 20px;
+		container-type: inline-size;
 	}
 
 	h2 {
@@ -51,7 +52,7 @@
 		align-items: center;
 		gap: 12px;
 		border-radius: 4px;
-		font-size: clamp(1.25rem, 6vw, 1.5rem);
+		font-size: clamp(var(--text-title-small), 6vw, var(--text-title));
 		/* Not under the bar that stays at the top */
 		scroll-margin-top: 100px;
 	}
@@ -60,20 +61,20 @@
 		display: grid;
 		flex: none;
 		place-items: center;
-		width: 32px;
-		height: 32px;
+		width: 2rem;
+		height: 2rem;
 		border: 1px solid var(--line);
 		border-radius: 999px;
 		color: var(--text-muted);
-		font-size: 1rem;
+		font-size: var(--text-control);
 		letter-spacing: 0;
 		line-height: 1;
 	}
 
 	.current {
-		border-color: var(--color-primary);
-		background: var(--color-primary);
-		color: var(--color-primary-content);
+		border-color: var(--text);
+		background: var(--text);
+		color: var(--bg);
 	}
 
 	.done {
@@ -83,8 +84,15 @@
 	p {
 		flex: none;
 		color: var(--text-muted);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 		font-variant-numeric: tabular-nums;
+	}
+
+	/* With large text the small text may break, so the row stays on screen */
+	@container (max-width: 14rem) {
+		p {
+			flex-shrink: 1;
+		}
 	}
 
 	/* The heading needs all of a very narrow screen */

@@ -278,7 +278,7 @@
 			<fieldset aria-describedby={describedby('type')}>
 				<legend>Type</legend>
 				<div
-					class="segments"
+					class="slide-track"
 					style:--n={types.length}
 					style:--i={types.findIndex(([value]) => value === (meeting.type ?? ''))}
 				>
@@ -342,7 +342,7 @@
 
 			{#if hint}<p class="hint" id="{uid}-hint">{hint}</p>{/if}
 
-			<button type="button" class="d-btn d-btn-ghost delete" onclick={ondelete}>
+			<button type="button" class="d-btn d-btn-ghost delete danger" onclick={ondelete}>
 				Delete class
 			</button>
 		</div>
@@ -374,7 +374,7 @@
 		text-align: left;
 		cursor: pointer;
 		/* Keeps a focused card clear of the sticky top bar */
-		scroll-margin-top: 90px;
+		scroll-margin-top: 5.625rem;
 	}
 
 	/* Ties the card to its blocks in the picture */
@@ -419,7 +419,7 @@
 
 	.type,
 	.name {
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 	}
 
 	.name {
@@ -429,7 +429,7 @@
 	}
 
 	.when {
-		font-size: 1rem;
+		font-size: var(--text-control);
 		font-variant-numeric: tabular-nums;
 	}
 
@@ -447,7 +447,7 @@
 	.done {
 		flex: none;
 		color: var(--text-muted);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 		font-weight: 500;
 	}
 
@@ -461,7 +461,7 @@
 		display: flex;
 		gap: 8px;
 		color: var(--warning-text);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 		line-height: 1.4;
 		overflow-wrap: anywhere;
 	}
@@ -474,7 +474,7 @@
 	.answers {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: 12px;
 		margin-block: 8px 4px;
 		padding-left: 24px;
 	}
@@ -484,6 +484,8 @@
 	}
 
 	.body {
+		/* The Type options stack when there is no room for them side by side */
+		container-type: inline-size;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 16px;
@@ -506,14 +508,14 @@
 	.field label,
 	legend {
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 		font-weight: 500;
 	}
 
 	.field input {
 		width: 100%;
 		font-size: var(--font-size-min);
-		scroll-margin-top: 110px;
+		scroll-margin-top: 6.875rem;
 	}
 
 	fieldset {
@@ -524,27 +526,18 @@
 		margin-bottom: 6px;
 	}
 
-	.segments {
-		position: relative;
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		padding: 2px;
-		border-radius: 999px;
-		background: var(--bg-elevated);
-	}
-
-	:global([data-theme='dark']) .segments {
+	:global([data-theme='dark']) .slide-track {
 		background: var(--bg);
 	}
 
-	.segments label {
+	.slide-track label {
 		position: relative;
 		display: grid;
 		cursor: pointer;
 	}
 
 	/* Still there for the keyboard and screen readers, and as big as the segment */
-	.segments input {
+	.slide-track input {
 		position: absolute;
 		inset: 0;
 		margin: 0;
@@ -552,31 +545,31 @@
 		cursor: pointer;
 	}
 
-	.segments span {
+	.slide-track span {
 		display: grid;
 		place-items: center;
 		min-height: 44px;
 		border-radius: 999px;
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 		font-weight: 500;
 		pointer-events: none;
 		transition: color 200ms ease-out;
 	}
 
-	.segments input:checked + span {
+	.slide-track input:checked + span {
 		color: var(--text);
 		font-weight: 600;
 	}
 
-	.segments input:focus-visible + span {
+	.slide-track input:focus-visible + span {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 1px;
 	}
 
 	.times {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
 		gap: 12px;
 	}
 
@@ -596,14 +589,13 @@
 
 	.hint {
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 	}
 
 	.delete {
 		justify-self: start;
 		margin-left: -12px;
 		padding-inline: 12px;
-		color: var(--color-error);
 	}
 
 	@media (prefers-reduced-motion: reduce) {
@@ -613,13 +605,13 @@
 
 		.summary::before,
 		.chevron,
-		.segments span {
+		.slide-track span {
 			transition: none;
 		}
 	}
 
 	@media (forced-colors: active) {
-		.segments input:checked + span {
+		.slide-track input:checked + span {
 			border: 2px solid Highlight;
 		}
 	}

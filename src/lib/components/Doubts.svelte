@@ -69,13 +69,14 @@
 	h3 {
 		display: flex;
 		gap: 8px;
-		font-size: 1rem;
+		font-size: var(--text-control);
 		letter-spacing: 0;
 		line-height: 1.4;
 		text-wrap: wrap;
+		overflow-wrap: anywhere;
 		border-radius: 4px;
 		/* The heading of the step stays in view above it */
-		scroll-margin-top: 160px;
+		scroll-margin-top: 10rem;
 	}
 
 	h3 svg {
@@ -118,13 +119,13 @@
 	.raw {
 		grid-column: 2;
 		color: var(--text-muted);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 	}
 
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: 12px;
 		margin-top: 12px;
 	}
 

@@ -77,10 +77,10 @@
 
 	h3 {
 		border-radius: 4px;
-		font-size: 1rem;
+		font-size: var(--text-control);
 		letter-spacing: 0;
 		/* The heading of the step stays in view above it */
-		scroll-margin-top: 160px;
+		scroll-margin-top: 10rem;
 	}
 
 	li {
@@ -103,7 +103,7 @@
 	.old {
 		margin-top: 2px;
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-small);
 	}
 
 	.old {
@@ -113,7 +113,7 @@
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: 12px;
 		margin-top: 8px;
 	}
 

@@ -55,13 +55,13 @@
 		width: fit-content;
 		border-radius: 4px;
 		color: var(--color-primary);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 		cursor: pointer;
 	}
 
 	h3 {
 		margin-block: 16px 4px;
-		font-size: 1rem;
+		font-size: var(--text-control);
 	}
 
 	li {
@@ -69,7 +69,7 @@
 		gap: 0 16px;
 		padding-block: 8px;
 		border-top: 1px solid var(--line);
-		font-size: 0.9375rem;
+		font-size: var(--text-small);
 		overflow-wrap: anywhere;
 	}
 
